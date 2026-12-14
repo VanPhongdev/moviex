@@ -1,5 +1,13 @@
 # 02 · MySQL, Prisma và seed
 
+### Kiểm tra lại cấu hình từ tệp · 14/12/2026
+
+- FAIL trước sửa trên MySQL local cổng 3306. Prisma CLI đọc được .env nhưng validateEnv loại DATABASE_URL khi Nest nạp file. Tiến trình thoát trước khi mở cổng 3000. Lần kiểm thử trên instance tạm đã có sẵn biến môi trường trong shell.
+- PASS sau khi khai báo cả hai URL trong schema cấu hình. npm run dev và Invoke-RestMethod trả status ok tại /api/v1/health/ready qua cổng 3000 và 5173. npm run db:status và npm run db:drift xác nhận moviex_dev đã cập nhật. Đọc được 12 phim, không chạy lại seed dev.
+- PASS npm run lint, npm run typecheck, npm run build, npm test (16 Jest, 1 Vitest), npm run test:db (4/4 trên moviex_test). Không đổi schema, migration hay hợp đồng HTTP.
+
+### Kiểm tra ban đầu
+
 **PASS trên MySQL local cô lập, 19/19 test đạt.** Instance tạm đã shutdown, thông tin kết nối tạm đã được dọn. Dịch vụ MySQL ban đầu vẫn Running. Không reset hoặc xóa database.
 
 14/12/2026 · `feature/mysql-persistence` từ main 74f1d33. Đầu vào 01 đã có trong main. Đã đọc SPEC, AGENTS, tài liệu và mã nguồn. Thử nghiệm trên Windows, Node 22.19.0, npm 10.9.3, Prisma 7.10.1. Máy có dịch vụ MySQL nhưng không có URL dự án. Đã dùng instance MySQL Community 8.4.7 riêng trên loopback cổng 34329, thư mục dữ liệu tạm mới, hai tài khoản khác nhau cho moviex_dev và moviex_test. Không truy cập dữ liệu dịch vụ MySQL có sẵn.

@@ -83,6 +83,12 @@ Muốn chạy riêng, mở hai terminal tại root và dùng `npm run dev:api` c
 
 ## Cấu hình
 
+Nếu PowerShell báo `Unable to connect to the remote server`, kiểm tra terminal chạy `npm run dev`. Chờ dòng `Nest application successfully started` rồi mở terminal thứ hai và chạy lệnh sau. Vite có thể mở cổng 5173 trước khi Nest mở cổng 3000. Sau khi sửa .env, khởi động lại tiến trình dev.
+
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/v1/health/ready"
+```
+
 API cần DATABASE_URL. Kiểm tra [readiness](http://127.0.0.1:3000/api/v1/health/ready) riêng. HTTP 503 khi không đọc được SystemSetting, hãy kiểm tra kết nối, quyền và migration. npm workspaces chạy từng app từ thư mục của app đó.
 
 | Tệp | Loader | Giá trị mặc định |
