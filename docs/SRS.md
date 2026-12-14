@@ -1,6 +1,6 @@
 # Đặc tả yêu cầu MovieX
 
-[MOVIEX_SPEC](../MOVIEX_SPEC.md) là chuẩn chi tiết. Phạm vi hiện tại chỉ gồm F01. Các mục còn lại là yêu cầu dự kiến.
+[MOVIEX_SPEC](../MOVIEX_SPEC.md) là chuẩn chi tiết. Phạm vi hiện tại gồm F01–F03. Các mục còn lại là yêu cầu dự kiến.
 
 | ID | Nhu cầu | Điều kiện kiểm chứng |
 |---|---|---|

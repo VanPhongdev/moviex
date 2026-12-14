@@ -16,7 +16,7 @@
 
 ## 🎬 Giới thiệu
 
-**MovieX** đã có web React, NestJS, Prisma và migration MySQL. Trang chủ hiển thị trạng thái HTTP. Chưa có API catalog, đăng nhập hay phát phim.
+**MovieX** có API tài khoản, hồ sơ, phiên và phân quyền trên NestJS, Prisma và MySQL. Web React hiển thị trạng thái HTTP và xử lý liên kết xác minh, đặt lại mật khẩu. Chưa có giao diện đăng nhập đầy đủ, catalog hay phát phim.
 
 ## Chạy local
 
@@ -66,6 +66,7 @@ Tạo hai tài khoản local trong Workbench với mật khẩu riêng. Giới h
 Các biến đã có trong shell ưu tiên hơn tệp. Không đưa URL và secret vào Git, log, biến VITE_* hay chat. Sau khi cấu hình, chạy từ root trên cả hai hệ điều hành.
 
 ```sh
+npm run auth:keys
 npm run db:validate
 npm run db:generate
 npm run db:migrate
@@ -104,6 +105,18 @@ Seed thêm 12 phim hư cấu, 5 thể loại, 3 quốc gia, 6 người, 3 banner
 
 Để tạo Admin đã xác minh, đặt cả SEED_ADMIN_EMAIL và SEED_ADMIN_PASSWORD trong apps/api/.env trước khi chạy db:seed, sau đó bỏ hai biến. Dùng mật khẩu ngẫu nhiên ít nhất 12 ký tự, tối đa 72 byte UTF-8, đặt trong dấu nháy nếu có #. Bỏ trống cả hai để chỉ seed catalog. Email Admin có sẵn giữ nguyên mật khẩu. Email thuộc User làm seed thất bại, không tự nâng quyền.
 
+## Tài khoản và thư local
+
+Sau khi tạo cả hai tệp env của API, chạy `npm run auth:keys` từ root. Lệnh chỉ bổ sung biến thiếu hoặc dòng trống theo mẫu. AUTH_ACCESS_SECRET ký JWT, AUTH_REFRESH_SECRET dùng cho HMAC của refresh, OUTBOX_SECRET mã hóa thư. Mỗi môi trường có ba khóa ngẫu nhiên riêng. Giữ khóa trong file local. Không chia sẻ file, token hoặc ảnh chụp có mật khẩu. Đổi khóa sẽ làm mất hiệu lực token tương ứng hoặc khiến thư cũ không thể giải mã.
+
+1. Khởi động bằng `npm run dev`. Mở [Swagger qua Vite](http://localhost:5173/api/docs) để Origin của trình duyệt trùng WEB_ORIGIN. Với công cụ HTTP, gửi Origin đúng như trong [hợp đồng](docs/API_CONTRACT.md).
+2. Gọi POST /api/v1/auth/register với displayName, email, password. Hộp thư dev nằm trong storage/dev-mail, mỗi thư là một file .mail mã hóa. Không có SMTP, endpoint đọc thư hoặc email gửi ra ngoài. Với PowerShell, dùng `Get-ChildItem storage/dev-mail -Filter *.mail | Sort-Object LastWriteTime -Descending` để tìm tên file vừa tạo. Trên Linux/macOS dùng `ls -t storage/dev-mail`.
+3. Chạy `npm run mail:copy -- TEN_FILE.mail` tại root với tên thật, không kèm thư mục. Lệnh chép liên kết vào clipboard local qua clip.exe trên Windows, pbcopy trên macOS hoặc xclip trên Linux. Dán vào trình duyệt, nhấn xác nhận, rồi xóa clipboard và lịch sử clipboard nếu có. Chỉ dùng khi clipboard không đồng bộ ra ngoài. Thêm đối số `token` để chỉ sao chép phần token khi thử API thủ công.
+4. Gọi POST /api/v1/auth/login. Access token dùng cho nút Authorize (Bearer), refresh do trình duyệt quản lý. Sau mỗi refresh phải thay access cũ. Không lưu trong localStorage. Thử GET /api/v1/users/me, sửa hồ sơ, kiểm tra phiên và logout theo contract. Các API cookie yêu cầu cùng Origin, tránh trộn localhost với 127.0.0.1.
+5. Với POST /api/v1/auth/forgot-password, mở liên kết mới nhất và nhập mật khẩu mới hai lần. Phản hồi 202 không xác nhận tài khoản tồn tại. Nếu hộp thư không ghi được, kiểm tra log lỗi chung của Nest. Không gửi lại trong vòng 60 giây. Liên kết xác minh có hạn 60 phút, reset 15 phút.
+
+Tài khoản Admin tạo qua seed như trên. GET /api/v1/test/admin chỉ có trong app test, không mở trên máy chủ dev. Lệnh `npm run test:db` kiểm tra Guest, User, Admin bằng tài khoản test ngẫu nhiên và adapter thư trong RAM.
+
 ## Kiểm tra từ root
 
 ```sh
@@ -114,7 +127,7 @@ npm test
 npm run test:db
 ```
 
-Build tạo apps/api/dist và apps/web/dist. Test dùng Jest + Supertest cho Nest và Vitest + Testing Library cho React. npm test dùng cổng loopback đóng để kiểm tra 503, không cần tài khoản DB. npm run test:db dùng riêng TEST_DATABASE_URL, chạy db:test:migrate, status, diff và kiểm thử thật. DB test giữ seed và Admin kiểm thử có mật khẩu ngẫu nhiên, các fixture tương tác rollback. Không có lệnh reset.
+Build tạo apps/api/dist và apps/web/dist. npm test dùng Jest cho unit, node:test + Supertest cho HTTP, Vitest + Testing Library cho React và cổng loopback đóng để kiểm tra 503. npm run test:db dùng riêng TEST_DATABASE_URL, chạy db:test:migrate, status, diff và kiểm thử thật. DB test giữ seed và Admin kiểm thử có mật khẩu ngẫu nhiên. Fixture tương tác rollback, tài khoản kiểm thử auth được dọn theo ID. Không có lệnh reset.
 
 ## Thay đổi schema
 

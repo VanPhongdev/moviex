@@ -11,6 +11,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     server: {
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.git/**', '**/storage/**', '**/*.mail'] },
       port: port.parse(env.WEB_PORT ?? 5173), strictPort: true,
       proxy: { '/api': target, '/media': target },
     },

@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { motion, MotionConfig } from 'framer-motion'
 import { Connection } from './features/health/Connection'
+import { MailAction } from './features/auth/MailAction'
 import './theme.css'
 
 const client = new QueryClient()
@@ -27,6 +28,8 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/verify-email" element={<MailAction action="verify-email" />} />
+          <Route path="/reset-password" element={<MailAction action="reset-password" />} />
           <Route path="*" element={<a href="/">Về trang chủ MovieX</a>} />
         </Routes>
       </BrowserRouter>

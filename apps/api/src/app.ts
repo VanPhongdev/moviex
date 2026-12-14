@@ -1,17 +1,27 @@
-import { Module, ValidationPipe } from '@nestjs/common'
+import { Controller, Get, HttpCode, Module, ValidationPipe } from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { NestFactory } from '@nestjs/core'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import type { Request, Response } from 'express'
 import { ErrorFilter, requestContext } from './common/http.js'
-import { validateEnv } from './config/env.js'
+import { runtimeEnv } from './config/env.js'
+import { AuthModule } from './modules/auth/auth.module.js'
+import { Roles } from './modules/auth/policy.js'
+import { UsersModule } from './modules/users/users.module.js'
 import { HealthModule } from './modules/health/health.module.js'
 
+@Controller('test/admin')
+class AdminProbe {
+  @Get() @Roles('ADMIN') @HttpCode(204)
+  check() {}
+}
+
 @Module({
+  controllers: process.env.NODE_ENV === 'test' ? [AdminProbe] : [],
   imports: [ConfigModule.forRoot({
-    isGlobal: true, validate: validateEnv,
+    isGlobal: true, validate: runtimeEnv,
     envFilePath: process.env.NODE_ENV === 'test' ? '.env.test' : '.env',
-  }), HealthModule],
+  }), HealthModule, AuthModule, UsersModule],
 })
 class AppModule {}
 
@@ -28,7 +38,8 @@ export async function createApp() {
     validationError: { target: false, value: false },
   }))
   app.useGlobalFilters(new ErrorFilter())
-  const config = new DocumentBuilder().setTitle('MovieX local').setVersion('1').build()
+  const config = new DocumentBuilder().setTitle('MovieX local').setVersion('1')
+    .addBearerAuth().addCookieAuth('moviex_refresh', { type: 'apiKey', in: 'cookie' }, 'refresh').build()
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config))
   await app.init()
   // Nest 12 chỉ gắn bộ xử lý 404 dưới global prefix.
