@@ -16,7 +16,7 @@
 
 ## 🎬 Giới thiệu
 
-**MovieX** đang ở giai đoạn 01. Web React hiển thị trạng thái kết nối thật tới NestJS. Chưa có đăng nhập, catalog, phát phim hay kết nối dữ liệu.
+**MovieX** đã có web React, NestJS, Prisma và migration MySQL. Trang chủ hiển thị trạng thái HTTP. Chưa có API catalog, đăng nhập hay phát phim.
 
 ## Chạy local
 
@@ -28,7 +28,7 @@ Dùng Node.js 22 LTS từ 22.19.0 trong nhánh 22 hoặc Node 24 từ 24.15.0 tr
 npm.cmd ci
 if (!(Test-Path apps/api/.env)) { Copy-Item apps/api/.env.example apps/api/.env }
 if (!(Test-Path apps/web/.env)) { Copy-Item apps/web/.env.example apps/web/.env }
-npm.cmd run dev
+if (!(Test-Path apps/api/.env.test)) { Copy-Item apps/api/.env.test.example apps/api/.env.test }
 ```
 
 ### Linux và macOS
@@ -37,8 +37,45 @@ npm.cmd run dev
 npm ci
 test -e apps/api/.env || cp apps/api/.env.example apps/api/.env
 test -e apps/web/.env || cp apps/web/.env.example apps/web/.env
+test -e apps/api/.env.test || cp apps/api/.env.test.example apps/api/.env.test
+```
+
+## MySQL local và khởi động
+
+Dùng MySQL 8.x từ 8.0.16 để thực thi CHECK, đã thử 8.4.7. Tại root, mở MySQL client bằng tài khoản quản trị local có quyền tạo DB, nhập mật khẩu khi được hỏi. Nếu mysql.exe ngoài PATH, dùng Workbench mở và chạy [create-databases.sql](apps/api/prisma/create-databases.sql) hoặc dùng đường dẫn đầy đủ trong PowerShell.
+
+```sh
+mysql -h 127.0.0.1 -u root -p
+```
+
+Trong MySQL client chạy lệnh sau từ thư mục repo.
+
+```sql
+SOURCE apps/api/prisma/create-databases.sql
+SELECT VERSION();
+```
+
+Tạo hai tài khoản local trong Workbench với mật khẩu riêng. Giới hạn quyền DDL và DML vào đúng schema. Cấp moviex_app quyền trên moviex_dev và moviex_shadow, moviex_tester chỉ trên moviex_test. Không dùng root trong app. Sửa REPLACE_ME trong apps/api/.env và apps/api/.env.test. Nếu đã có env từ bước 01, bổ sung thủ công các biến thiếu theo file mẫu. Mã hóa phần mật khẩu theo percent-encoding, không thêm query hoặc fragment. Chỉ dùng localhost hoặc 127.0.0.1. Tên user gồm chữ ASCII, số, gạch dưới hoặc gạch ngang, tối đa 32 ký tự.
+
+| Biến | Tệp | Database bắt buộc |
+|---|---|---|
+| DATABASE_URL | apps/api/.env | moviex_dev |
+| TEST_DATABASE_URL | apps/api/.env.test | moviex_test |
+| SHADOW_DATABASE_URL | apps/api/.env | moviex_shadow, chỉ khi tạo migration mới |
+
+Các biến đã có trong shell ưu tiên hơn tệp. Không đưa URL và secret vào Git, log, biến VITE_* hay chat. Sau khi cấu hình, chạy từ root trên cả hai hệ điều hành.
+
+```sh
+npm run db:validate
+npm run db:generate
+npm run db:migrate
+npm run db:status
+npm run db:drift
+npm run db:seed
 npm run dev
 ```
+
+npm ci tự sinh client. Chạy lại db:generate khi schema thay đổi. db:migrate dùng Prisma migrate deploy để áp dụng lịch sử SQL đã commit vào MySQL local, không reset. Nếu DB đã có bảng ngoài lịch sử migration, dừng để kiểm tra trước khi áp dụng.
 
 Mở [MovieX](http://localhost:5173), [health](http://127.0.0.1:3000/api/v1/health) và [Swagger](http://127.0.0.1:3000/api/docs). Nest có thể sẵn sàng sau Vite vài giây. Nếu thấy lỗi, chờ Nest báo khởi động xong rồi nhấn **Thử lại**. Web kiểm tra lại mỗi 30 giây khi tab hoạt động. Dừng bằng Ctrl+C.
 
@@ -46,7 +83,7 @@ Muốn chạy riêng, mở hai terminal tại root và dùng `npm run dev:api` c
 
 ## Cấu hình
 
-Các tệp .env là tùy chọn ở bước 01. npm workspaces chạy từng app từ thư mục của app đó.
+API cần DATABASE_URL. Kiểm tra [readiness](http://127.0.0.1:3000/api/v1/health/ready) riêng. HTTP 503 khi không đọc được SystemSetting, hãy kiểm tra kết nối, quyền và migration. npm workspaces chạy từng app từ thư mục của app đó.
 
 | Tệp | Loader | Giá trị mặc định |
 |---|---|---|
@@ -55,7 +92,11 @@ Các tệp .env là tùy chọn ở bước 01. npm workspaces chạy từng app
 
 Nếu cổng bận, đổi PORT cùng API_PORT và đổi WEB_PORT cùng cổng trong WEB_ORIGIN. Dùng đúng origin, không thêm dấu / cuối. Khởi động lại cả hai app. Vite chuyển /api và /media tới 127.0.0.1 trên API_PORT. Khi gặp lỗi, kiểm tra health trực tiếp rồi [health qua proxy](http://localhost:5173/api/v1/health).
 
-Chỉ khai báo DATABASE_URL và secret xác thực trong env riêng của API khi bước tương ứng cần. Không đưa vào biến VITE_* hoặc Git.
+## Seed
+
+Seed thêm 12 phim hư cấu, 5 thể loại, 3 quốc gia, 6 người, 3 banner và 3 thiết lập. Chạy lại không ghi đè dữ liệu seed đã có. Không tạo nguồn phát. Ảnh để trống dùng fallback có nhãn “Ảnh minh họa MovieX” từ banner gốc khi xây dựng catalog.
+
+Để tạo Admin đã xác minh, đặt cả SEED_ADMIN_EMAIL và SEED_ADMIN_PASSWORD trong apps/api/.env trước khi chạy db:seed, sau đó bỏ hai biến. Dùng mật khẩu ngẫu nhiên ít nhất 12 ký tự, tối đa 72 byte UTF-8, đặt trong dấu nháy nếu có #. Bỏ trống cả hai để chỉ seed catalog. Email Admin có sẵn giữ nguyên mật khẩu. Email thuộc User làm seed thất bại, không tự nâng quyền.
 
 ## Kiểm tra từ root
 
@@ -64,16 +105,19 @@ npm run lint
 npm run typecheck
 npm run build
 npm test
-npm exec -- prisma validate --schema apps/api/prisma/schema.prisma
+npm run test:db
 ```
 
-Build tạo apps/api/dist và apps/web/dist. Test dùng Jest + Supertest cho Nest và Vitest + Testing Library cho React. Prisma validate chỉ kiểm tra khai báo datasource.
+Build tạo apps/api/dist và apps/web/dist. Test dùng Jest + Supertest cho Nest và Vitest + Testing Library cho React. npm test dùng cổng loopback đóng để kiểm tra 503, không cần tài khoản DB. npm run test:db dùng riêng TEST_DATABASE_URL, chạy db:test:migrate, status, diff và kiểm thử thật. DB test giữ seed và Admin kiểm thử có mật khẩu ngẫu nhiên, các fixture tương tác rollback. Không có lệnh reset.
 
-## Chuẩn bị cho giai đoạn 02
+## Thay đổi schema
 
-Chờ nhánh 01 được merge. Chuẩn bị MySQL 8.x local, host, cổng và tài khoản riêng có quyền migration trong phạm vi DB dự án. Dự kiến dùng moviex_dev, moviex_test biệt lập và shadow database riêng cho Prisma Migrate nếu cần. Kiểm tra client bằng `mysql --version` nếu đã có trong PATH. Có thể dùng MySQL Workbench để xác nhận phiên bản server và quyền. Không gửi mật khẩu qua chat. Chưa có migration hoặc seed để chạy ở bước này.
+1. Cập nhật schema.prisma và bật SHADOW_DATABASE_URL trỏ riêng vào moviex_shadow. Prisma có thể làm sạch shadow, không lưu dữ liệu cần giữ ở đó.
+2. Từ apps/api, chạy `npm exec -- prisma migrate dev --create-only --name ten_thay_doi`. Nếu Prisma đề nghị reset, từ chối và điều tra drift. Không sửa migration đã áp dụng.
+3. Rà soát SQL, CHECK, FK, chỉ mục và ảnh hưởng dữ liệu. Từ root chạy lại các lệnh db:validate, db:generate, db:migrate, db:status, db:drift. Mã diff 2 báo khác biệt, 1 báo lỗi. Kiểm tra CHECK riêng bằng test vì diff chỉ bao phủ cấu trúc Prisma hỗ trợ.
+4. Chạy `npm run db:docs`, cập nhật diễn giải ràng buộc trong prisma/docs.mjs nếu cần, chạy lại test và commit cả migration, schema, test, tài liệu. Không commit client sinh tự động.
 
-[Trạng thái](docs/PHASE_STATUS.md) · [API](docs/API_CONTRACT.md) · [Quyết định](docs/DECISIONS.md) · [Yêu cầu](docs/SRS.md) · [Quyền](docs/ROLE_PERMISSION_MATRIX.md) · [Lộ trình](docs/ROADMAP.md) · [Kiến trúc](docs/ARCHITECTURE.puml)
+[ERD](docs/DB_ERD.puml) · [Từ điển](docs/DB_DICTIONARY.md) · [Trạng thái](docs/PHASE_STATUS.md) · [API](docs/API_CONTRACT.md) · [Quyết định](docs/DECISIONS.md) · [Yêu cầu](docs/SRS.md) · [Quyền](docs/ROLE_PERMISSION_MATRIX.md) · [Lộ trình](docs/ROADMAP.md) · [Kiến trúc](docs/ARCHITECTURE.puml)
 
 <div align="center">
 

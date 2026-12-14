@@ -1,5 +1,5 @@
 @startuml
-title MovieX local — 01 và các kết nối dự kiến
+title MovieX local — 02 và các kết nối dự kiến
 left to right direction
 actor "Người dùng" as user
 component "React SPA\nRouter · Query · Zod" as spa
@@ -11,7 +11,7 @@ component "FFmpeg / FFprobe" as ff
 user --> spa
 spa --> vite : cùng origin
 vite --> nest : /api và /media
-nest ..> db : Prisma từ 02
+nest --> db : Prisma 7 · readiness
 nest ..> disk : mail và media
 nest ..> ff : job chuyển mã
 ff ..> disk
