@@ -1,6 +1,6 @@
 # Ma trận quyền
 
-Đã triển khai health, tài khoản, hồ sơ, tùy chọn, phiên, danh mục, quản trị nội dung và media. Tương tác và quản trị tài khoản thuộc bước sau. Admin kế thừa quyền User, vẫn chịu điều kiện xác minh và sở hữu.
+Đã triển khai health, tài khoản, hồ sơ, tùy chọn, phiên, danh mục, quản trị nội dung, media, tương tác và thông báo cá nhân. Quản trị tài khoản, kiểm duyệt, dashboard và gửi thông báo theo lịch thuộc bước sau. Admin kế thừa quyền User, vẫn chịu điều kiện xác minh và sở hữu.
 
 | Thao tác | Guest | User | Admin |
 |---|---|---|---|
@@ -10,7 +10,9 @@
 | Đăng ký, đăng nhập, khôi phục | Có | Qua luồng tài khoản | Qua luồng tài khoản |
 | Phát phim, tập, phụ đề private | Không | Đã xác minh | Đã xác minh |
 | Hồ sơ, phiên, lịch sử, bookmark, thông báo | Không | Của mình | Của mình |
-| Rating, bình luận, reply, report | Không | Tạo và sửa nội dung của mình theo contract | Như User |
+| Xem điểm và bình luận công khai | Có | Có | Có |
+| Chấm điểm, bình luận, trả lời, gửi và xem báo cáo | Không | Chỉ dữ liệu của mình | Như User |
+| Gợi ý, xem tiếp, thống kê và hộp thông báo | Không | Chỉ dữ liệu của mình | Như User |
 | Preview nháp, CRUD catalog, banner, credit, sắp tập, publish, restore | 401 | 403 | Có |
 | Upload nội dung, quản lý job và phụ đề | 401 | 403 | Có |
 | Ảnh đại diện tải lên | Không | Của mình | Của mình |

@@ -1,6 +1,6 @@
 # Đặc tả yêu cầu MovieX
 
-[MOVIEX_SPEC](../MOVIEX_SPEC.md) là chuẩn chi tiết. Phạm vi hiện tại gồm F01–F03 và backend F04–F05. Giao diện catalog, điều khiển Player và các mục tiếp theo là yêu cầu dự kiến.
+[MOVIEX_SPEC](../MOVIEX_SPEC.md) là chuẩn chi tiết. Phạm vi hiện tại gồm F01–F03 và backend F04–F06. Giao diện catalog, điều khiển Player và các mục tiếp theo là yêu cầu dự kiến.
 
 | ID | Nhu cầu | Điều kiện kiểm chứng |
 |---|---|---|
@@ -9,7 +9,7 @@
 | F03 | Tài khoản và phân quyền | Xác minh mail, reset một lần, rotation và thu hồi phiên, chặn tài khoản khóa |
 | F04 | Khám phá và biên tập catalog | Tìm, lọc, phân trang ổn định, chi tiết và banner đúng lịch. Guest không thấy draft hoặc nguồn private |
 | F05 | Xem phim và tập | User xác minh phát MP4/HLS, chọn chất lượng thực, phụ đề, điều khiển bàn phím. Kiểm tra quyền từng tài nguyên |
-| F06 | Cá nhân hóa và cộng đồng | Resume đúng tập, bookmark không trùng, view có chống đếm lặp, rating 1–10, bình luận và báo cáo đúng chủ |
+| F06 | Cá nhân hóa và cộng đồng | Resume đúng tập, chống ghi cũ, bookmark không trùng, view có chống đếm lặp, rating 1–10, bình luận và báo cáo đúng chủ, thông báo theo tùy chọn |
 | F07 | Quản trị và thông báo | Phân phối không lặp, duyệt vi phạm có audit, giữ Admin cuối kể cả đồng thời |
 | F08 | Thống kê và cấu hình | KPI đối chiếu DB thật, settings theo allowlist, bảo trì vẫn cho Admin truy cập |
 

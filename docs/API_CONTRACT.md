@@ -1,6 +1,6 @@
 # Hợp đồng HTTP MovieX
 
-## Đã triển khai · 01–05
+## Đã triển khai · 01–06
 
 Base local `http://127.0.0.1:3000/api/v1`. Vite chuyển tiếp nguyên đường dẫn.
 OpenAPI sinh từ controller và DTO tại [JSON](http://127.0.0.1:3000/api/docs-json), [Swagger UI](http://127.0.0.1:3000/api/docs). Đây là nguồn đối chiếu khi chạy.
@@ -129,6 +129,72 @@ Ví dụ một phần tử sources là `{"type":"HLS_MASTER","height":null,"bitr
 
 MP4 hỗ trợ một Range bytes gồm đầu-cuối, đầu- hoặc -đuôi. 206 kèm Content-Range, Content-Length và Accept-Ranges. Sai hoặc nhiều khoảng trả 416 với `bytes */size`. HEAD không body. Kiểu HLS application/vnd.apple.mpegurl, segment video/mp2t và phụ đề text/vtt. Upload sai trả 400, quá lớn 413, thiếu executable hoặc dung lượng khi tiếp nhận trả 503. Lỗi xử lý nền xem state và errorCode.
 
+## Cá nhân hóa và tương tác
+
+Base `/api/v1`. Hai GET công khai là danh sách điểm và bình luận của phim. Các route khác trong phần này dùng Bearer của User hoặc Admin đang hoạt động, đã xác minh. Server lấy chủ dữ liệu từ phiên. ID phim dùng trường id, không dùng slug. Danh sách nhận page và limit theo quy ước chung.
+
+### Thư viện cá nhân
+
+| Phương thức và đường dẫn | Kết quả |
+|---|---|
+| GET /users/me/bookmarks | Trang thẻ phim như /movies, hỗ trợ q, genre, country, year, kind, releaseStatus, quality, sort. Mặc định ngày lưu mới trước. sort chỉ định dùng latest, popular hoặc rating như catalog |
+| GET, PUT, DELETE /users/me/bookmarks/:movieId | Trạng thái, thêm hoặc gỡ. Không cần body. 200 `{"bookmarked":true}` hoặc false. PUT lặp không đổi ngày lưu |
+| GET /users/me/recommendations | Trang thẻ phim theo sở thích. Khi chưa có tín hiệu trả thứ tự /movies/trending |
+| GET /users/me/stats | bookmarks, watchedEpisodes (tiến độ dương), ratings, comments của tài khoản trên nội dung đang hiển thị |
+| GET /users/me/history | Lịch sử từng tập kèm revision ở cấp trang. q theo tên phim hoặc tên gốc, kind MOVIE hoặc TV_SERIES, status completed hoặc unfinished, sort recent (mặc định) hoặc oldest |
+| GET /users/me/continue-watching | Mỗi phim tối đa một tập. Chọn tập vừa xem gần nhất rồi chỉ giữ tập có tiến độ dương và chưa hoàn thành. Không lấy lại tập cũ khi tập mới nhất đã xong |
+| GET /users/me/history/:episodeId | Đọc mốc phát và revision hiện thời. Tập chưa xem có seconds=0, lastWatchedAt=null |
+| PUT /users/me/history/:episodeId | Body chỉ gồm seconds nguyên từ 0 tới thời lượng và revision nguyên đã đọc. 200 trả tiến độ mới, 409 nếu revision cũ |
+| DELETE /users/me/history/:episodeId, DELETE /users/me/history | Xóa một hoặc tất cả, 200 trả deleted và revision mới. Không thay đổi lượt xem |
+
+Ví dụ Favorites dùng `GET /users/me/bookmarks?kind=TV_SERIES&sort=rating&limit=8`. Phim ẩn hoặc xóa mềm vẫn giữ bookmark, không hiện trong danh sách, GET trạng thái và PUT trả 404. Vẫn cho chủ tài khoản DELETE theo ID. History chỉ hiển thị tập và tổ tiên công khai, có nguồn MP4 READY hợp lệ. Trường mỗi hàng gồm movieId, title, slug, episodeId, seasonNumber, episodeNumber, lastWatchedAt, seconds, durationSeconds, percent, completed.
+
+Ví dụ đọc `GET /users/me/history/demo-movie-1-episode-1` thấy revision 4, sau đó PUT cùng đường dẫn với `{"seconds":3,"revision":4}`. Ví dụ JSON phản hồi
+
+```json
+{
+  "episodeId": "demo-movie-1-episode-1", "seconds": 3, "durationSeconds": 8,
+  "percent": 37.5, "completed": false, "resumeSeconds": 3, "revision": 5,
+  "lastWatchedAt": "2026-12-14T10:00:00.000Z"
+}
+```
+
+Revision dùng chung cho lịch sử tài khoản, kể cả khi chuyển tập, đăng nhập từ thiết bị khác hoặc xóa. Lưu tuần tự, bỏ phản hồi cũ. Gặp 409 thì đọc lại và đối chiếu trước khi quyết định tiếp tục, không tự phát lại bản lưu cũ. Từ 90% trở lên trả completed=true và resumeSeconds=0. Muốn xem lại từ đầu, PUT seconds=0 với revision mới nhất. Client lưu khoảng 10–20 giây một lần khi đang chạy và khi pause, seek, kết thúc hoặc chuyển trang. PUT không tăng view. Chỉ gọi POST /media/playback/:id/view theo [quy tắc media](MEDIA_LOCAL.md).
+
+### Phản hồi và báo cáo
+
+| Phương thức và đường dẫn | Kết quả |
+|---|---|
+| GET /movies/:movieId/ratings | Công khai. Trang điểm kèm user.displayName, updatedAt và ratingAverage. total là số đánh giá chưa xóa |
+| GET, PUT, DELETE /movies/:movieId/rating | PUT `{"score":9}`, số nguyên 1–10. 200 ví dụ `{"score":9,"ratingCount":2,"ratingAverage":8.5}`. Chưa chấm trả score null, chưa có điểm trả ratingAverage null |
+| GET /movies/:movieId/comments | Công khai. Trang phẳng mới nhất trước gồm id, movieId, parentId, body, createdAt, updatedAt và user.displayName. Ẩn cả phản hồi của bình luận gốc bị ẩn hoặc xóa |
+| GET /users/me/comments | Trang bình luận đang hiển thị do mình viết |
+| POST /movies/:movieId/comments | 201. Gửi `{"body":"Mình thích đoạn kết."}` hoặc thêm parentId của bình luận gốc cùng phim để trả lời một cấp |
+| PATCH, DELETE /comments/:id | Chỉ chủ tài khoản. PATCH body văn bản trả 200, DELETE xóa mềm trả 204. Không sửa trạng thái kiểm duyệt |
+| POST /reports | 201 với id báo cáo. Ví dụ `{"target":"movie","targetId":"demo-movie-0","type":"SUBTITLE","description":"Phụ đề chậm ở giây thứ ba."}` |
+| GET /users/me/reports/:id | Chi tiết báo cáo của mình gồm id, movieId hoặc commentId, type, description, state và thời điểm. Không trả ghi chú hoặc người xử lý |
+
+Chỉ dùng plain text sau trim, 1–1500 ký tự, không nhập dấu < hoặc >, ký tự định dạng vô hình, ký tự điều khiển ngoài tab và xuống dòng. Render dạng text, không dùng HTML. Bình luận mới và sửa bị chặn khi COMMENTS_ENABLED=false. Report nhận target movie hoặc comment, type PLAYBACK, SUBTITLE, METADATA, ABUSE, OTHER. Cùng chủ, đối tượng và loại đang PENDING hoặc PROCESSING trả 409 khi gửi lại.
+
+### Hộp thông báo
+
+| Phương thức và đường dẫn | Kết quả |
+|---|---|
+| GET /users/me/notifications | Trang thông báo đã giao, mới trước. Mỗi dòng có id, type, title, body, movie (id, slug hoặc null), deliveredAt và readAt |
+| GET /users/me/notifications/unread-count | 200 ví dụ `{"unread":2}` |
+| PATCH /users/me/notifications/:id/read | 200 notificationId, readAt. Giữ thời điểm đọc đầu tiên. ID không thuộc mình trả 404 |
+| POST /users/me/notifications/read-all | 200 count số bản ghi vừa chuyển sang đã đọc |
+| DELETE /users/me/notifications/:id | 204. Chỉ xóa bản giao của tài khoản hiện tại, không tiết lộ ID tài khoản khác |
+| GET /users/me, PATCH /users/me/preferences | Đọc preferences từ hồ sơ, cập nhật riêng từng cờ, ví dụ `{"releases":true,"replies":false}` |
+
+RELEASE dành cho người đã lưu phim và bật releases khi nội dung xuất hiện công khai. REPLY cho tác giả bình luận gốc bật replies, bỏ qua tự trả lời. Không gửi email. Thông báo gắn phim đang ẩn cũng bị ẩn khỏi danh sách và số chưa đọc.
+
+### Lỗi và phạm vi cache
+
+400 sai DTO, điểm, thời lượng hoặc cha. 401 thiếu phiên hoặc khóa. 404 không thấy, không thuộc mình hoặc bị ẩn. 409 xung đột dữ liệu hoặc tắt bình luận. 429 vượt giới hạn mỗi tài khoản theo từng route trong 60 giây, gồm thêm bookmark 40, lưu tiến độ 20, gửi báo cáo 8, tạo hoặc sửa comment và ghi hoặc xóa điểm 12.
+
+Response có Cache-Control no-store. Web dùng cache RAM riêng theo userId, phiên, tài nguyên và query. Không dùng localStorage. Khi đổi tài khoản, logout hoặc refresh thất bại, hủy request cũ và xóa cache cá nhân trước khi render phiên sau. Sau thao tác ghi, làm mới các danh sách liên quan, thống kê và gợi ý. Khi chấm điểm, cập nhật cả chi tiết và danh sách công khai. Khi đọc hoặc xóa thông báo, làm mới số chưa đọc.
+
 ## Quy ước chung
 
 ID trả về dưới dạng chuỗi, kể cả khóa số lớn. Thời điểm UTC ISO 8601 kết thúc Z, ngày lịch YYYY-MM-DD. Hiển thị Asia/Ho_Chi_Minh. Khoảng thống kê [from,to).
@@ -140,9 +206,6 @@ Các nhóm dưới đây mô tả hợp đồng sơ bộ. CRUD gồm GET danh s�
 
 | Bước | Quyền | Phương thức và tài nguyên |
 |---|---|---|
-| 06 | User | GET /me/{bookmarks,history,recommendations}, PUT/DELETE /me/bookmarks/:movieId, PUT/DELETE /me/history/:episodeId, DELETE /me/history |
-| 06 | User | PUT/DELETE /movies/:id/rating, GET/POST /movies/:id/comments, PATCH/DELETE /comments/:id, POST /reports |
-| 07 | User | GET /me/notifications, PATCH /me/notifications/:id, POST /me/notifications/read-all, DELETE /me/notifications/:id, PATCH /me/preferences |
 | 07 | Admin | GET/PATCH /admin/{users,comments,ratings,reports} theo danh sách/ID, POST /admin/users/:id/revoke, CRUD /admin/notifications, POST /admin/notifications/:id/{send,schedule,cancel} |
 | 08 | Admin | GET /admin/{dashboard,audit-logs,settings}, PATCH /admin/settings |
 | 08 | Public | GET /settings/public |
