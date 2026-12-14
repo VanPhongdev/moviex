@@ -1,0 +1,4 @@
+// Prisma 7. Kết nối, model và migration thuộc giai đoạn 02.
+datasource db {
+  provider = "mysql"
+}

@@ -1,0 +1,27 @@
+@import "@fontsource-variable/inter/index.css";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", sans-serif;
+  --color-brand: #e50914;
+}
+
+body {
+  background: #09090b;
+  color: #f5f5f5;
+}
+
+.scene {
+  background:
+    linear-gradient(0deg, #09090b 0%, transparent 48%),
+    linear-gradient(90deg, #09090bf5, #09090b85 43%, transparent 75%),
+    url('../../../docs/assets/moviex-banner.png') 72% center / cover;
+}
+
+@media (max-width: 640px) {
+  .scene {
+    background:
+      linear-gradient(0deg, #09090b 12%, #09090bbd 44%, transparent 85%),
+      url('../../../docs/assets/moviex-banner.png') 78% top / auto 78% no-repeat;
+  }
+}
