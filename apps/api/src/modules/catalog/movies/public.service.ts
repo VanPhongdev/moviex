@@ -3,7 +3,7 @@ import type { Prisma } from '../../../generated/prisma/client.js'
 import { CatalogStore, pageOf, required, visible } from '../store.js'
 import { artwork, availability, readySource, publicId } from '../media.js'
 import type { Browse } from '../catalog.dto.js'
-import { ranking, type Feed, type Rank } from './ranking.js'
+import { ranking, type Feed, type Rank, type Personal } from './ranking.js'
 
 const label = { id: true, name: true, slug: true }
 const card = {
@@ -43,11 +43,11 @@ export const seasonSelect = {
 export class PublicMovies {
   constructor(private readonly store: CatalogStore) {}
 
-  list(query: Browse, feed: Feed, slug?: string) {
+  list(query: Browse, feed: Feed, slug?: string, personal?: Personal) {
     if (feed === 'suggestions' && !query.q) throw new BadRequestException()
     return this.store.db.$transaction(async tx => {
       const source = slug ? required(await tx.movie.findFirst({ where: { ...visible, slug }, select: { id: true } })) : undefined
-      const statement = ranking(query, feed, source?.id)
+      const statement = ranking(query, feed, source?.id, personal)
       const [count] = await tx.$queryRaw<{total: bigint}[]>(statement.count)
       const rows = await tx.$queryRaw<Rank[]>(statement.rows)
       const movies = await tx.movie.findMany({

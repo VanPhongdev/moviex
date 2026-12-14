@@ -76,5 +76,5 @@ class AdminMoviesController {
   unpublish(@Current() actor: Principal, @Param('id') id: string) { return this.movies.state(actor, id, 'unpublish') }
 }
 
-@Module({ controllers: [MoviesController, AdminMoviesController], providers: [PublicMovies, MovieAdmin] })
+@Module({ controllers: [MoviesController, AdminMoviesController], providers: [PublicMovies, MovieAdmin], exports: [PublicMovies] })
 export class MoviesModule {}

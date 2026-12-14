@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Query } from '@nestjs/common'
 import { Current, type Principal } from '../../auth/policy.js'
+import { release } from '../../activity/events.js'
 import { Admin, Catalog, Paginated, Updated } from '../http.js'
 import { ConflictException } from '@nestjs/common'
 import { EpisodeInput, EditEpisode, Page } from '../catalog.dto.js'
@@ -30,7 +31,7 @@ async function edit(tx: Tx, id: string, input: EditEpisode) {
 
 async function state(tx: Tx, id: string, action: 'delete' | 'restore' | 'publish' | 'unpublish') {
   const row = required(await tx.episode.findFirst({
-    where: { id, season: { deletedAt: null, movie: { deletedAt: null } } },
+    where: { id, season: { deletedAt: null, movie: { deletedAt: null } } }, include: { season: true },
   }))
   if ((row.kind === 'MOVIE' && ['delete', 'restore'].includes(action)) || Boolean(row.deletedAt) !== (action === 'restore')) throw new ConflictException()
   const publish = action === 'publish'
@@ -41,10 +42,12 @@ async function state(tx: Tx, id: string, action: 'delete' | 'restore' | 'publish
   if (row.kind === 'MOVIE') await tx.season.update({ where: { id: row.seasonId }, data: {
     publishState: publish ? 'PUBLISHED' : 'DRAFT', publishedAt: publish ? new Date() : null,
   } })
-  return tx.episode.update({ where: { id }, data: {
+  const updated = await tx.episode.update({ where: { id }, data: {
     deletedAt: action === 'delete' ? new Date() : null,
     publishState: publish ? 'PUBLISHED' : 'DRAFT', publishedAt: publish ? row.publishedAt ?? new Date() : null,
   } })
+  if (publish && row.publishState !== 'PUBLISHED') await release(tx, row.season.movieId, { episodeId: row.id })
+  return updated
 }
 
 @Catalog('episodes')

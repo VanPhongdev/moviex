@@ -3,6 +3,7 @@ import type { Principal } from '../../auth/policy.js'
 import { type MovieInput, type EditMovie, type Page } from '../catalog.dto.js'
 import { CatalogStore, checkPatch, date, pageOf, paging, required, type Tx } from '../store.js'
 import { checkAsset } from '../media.js'
+import { release } from '../../activity/events.js'
 
 const reserved = new Set(['featured', 'trending', 'latest', 'search', 'suggestions'])
 const preview = {
@@ -113,11 +114,13 @@ export class MovieAdmin {
         if (feature !== 1) throw new ConflictException()
       }
       if (!publish) await tx.banner.updateMany({ where: { movieId: id, enabled: true }, data: { enabled: false } })
-      return tx.movie.update({ where: { id }, data: {
+      const updated = await tx.movie.update({ where: { id }, data: {
         publishState: publish ? 'PUBLISHED' : 'DRAFT',
         publishedAt: publish ? movie.publishedAt ?? new Date() : null,
         deletedAt: action === 'delete' ? new Date() : null,
       } })
+      if (publish && movie.publishState !== 'PUBLISHED') await release(tx, movie.id)
+      return updated
     })
   }
 }

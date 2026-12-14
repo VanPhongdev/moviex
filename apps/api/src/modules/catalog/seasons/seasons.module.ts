@@ -1,5 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query } from '@nestjs/common'
 import { Current, type Principal } from '../../auth/policy.js'
+import { release } from '../../activity/events.js'
 import { Admin, Catalog, Paginated, Updated } from '../http.js'
 import { SeasonInput, EditSeason, EpisodeOrder, Page } from '../catalog.dto.js'
 import { CatalogStore, checkPatch, pageOf, paging, required, visible, type Tx } from '../store.js'
@@ -26,10 +27,12 @@ async function state(tx: Tx, id: string, action: 'delete' | 'restore' | 'publish
   }))
   if (row.kind === 'MOVIE' || Boolean(row.deletedAt) !== (action === 'restore')) throw new ConflictException()
   const publish = action === 'publish'
-  return tx.season.update({ where: { id }, data: {
+  const updated = await tx.season.update({ where: { id }, data: {
     deletedAt: action === 'delete' ? new Date() : null,
     publishState: publish ? 'PUBLISHED' : 'DRAFT', publishedAt: publish ? row.publishedAt ?? new Date() : null,
   } })
+  if (publish && row.publishState !== 'PUBLISHED') await release(tx, row.movieId, { seasonId: row.id })
+  return updated
 }
 
 @Catalog('seasons')
