@@ -207,6 +207,14 @@ Ví dụ /browse?genre=demo-genre-2&sort=rating&page=1 lấy trang 18 phim từ 
 ID trả về dưới dạng chuỗi, kể cả khóa số lớn. Thời điểm UTC ISO 8601 kết thúc Z, ngày lịch YYYY-MM-DD. Hiển thị Asia/Ho_Chi_Minh. Khoảng thống kê [from,to).
 Danh sách phân trang nhận page nguyên ≥1 (mặc định 1), limit 1–100 (mặc định 20). Vượt giới hạn trả 400. Kết quả `{items,page,limit,total,totalPages}`, trang trống có items = []. Thứ tự mặc định theo từng tài nguyên như mô tả ở trên.
 
+## Web quản trị
+
+Các route React /admin và /admin/* sử dụng phiên hiện tại và kiểm tra lại GET /users/me. Mọi API quản trị yêu cầu Bearer ADMIN. Web đọc các trang danh mục bằng limit=100, lọc theo tên, mã, slug, trạng thái hoặc loại và hiển thị 12 dòng mỗi trang. Tài khoản, kiểm duyệt, thông báo, job, kho tệp và nhật ký dùng phân trang máy chủ. Bảng xếp hạng dùng chung page và limit=5. Các mốc [from,to) trên dashboard tính từ 00:00 UTC. Bộ lọc audit và thời điểm đặt lịch chuyển từ GMT+7 sang UTC.
+
+- GET /api/v1/admin/people/:id bổ sung credits, mỗi phần tử gồm role, characterName và movie với id, title. Bao gồm phân công phim nháp để Admin quản lý liên kết.
+- GET /api/v1/admin/media/:id/preview trả 200 image/png với Cache-Control private, no-store cho ảnh nội dung READY có isPublic, kể cả khi chưa gắn. Loại trừ avatar, video, phụ đề, tệp đã xóa và tệp ngoài danh sách loại ảnh. Trả 401/403 khi thiếu quyền, 404 khi ảnh không phù hợp. Web dùng Blob URL tạm, không đưa Bearer vào URL. Quyền truy cập /media/artwork/:id công khai giữ nguyên.
+- Ví dụ tạo phim bộ dùng POST /api/v1/admin/movies với `{"kind":"TV_SERIES","title":"Đêm hè","slug":"dem-he","releaseYear":2026,"language":"vi","ageRating":"P","synopsis":"Hành trình mùa hè"}`. Tạo mùa và tập, dùng POST /api/v1/admin/media?kind=VIDEO&episodeId=:id với trường file. GET /api/v1/admin/episodes/:id/sources phản ánh trạng thái job và từng nguồn. Phát thử qua POST /api/v1/episodes/:id/playback?preview=true.
+
 ## Quản trị nâng cao
 
 Base /api/v1. Trừ GET /settings/public, các route dưới đây yêu cầu Bearer ADMIN còn hiệu lực. Guest 401, User 403, DTO sai 400, bản ghi thiếu 404, trùng hoặc chuyển trạng thái sai 409. Mọi danh sách dùng page, limit theo quy ước chung. Mặc định mới trước, cùng createdAt dùng id giảm dần. Không cache qua phiên. Swagger có ví dụ body và enum. Catalog, credits, banner, media và subtitle tiếp tục dùng các route ở trên. GET /admin/jobs bổ sung trang job theo createdAt, id giảm dần.

@@ -1,3 +1,21 @@
+# 09 · Giao diện quản trị MovieX
+
+14/12/2026 · Nhánh `feature/admin-dashboard` từ main `b21d631`. **PASS trên môi trường local đã kiểm tra**. Giai đoạn 08 đã merge. Chỉ dùng MySQL moviex_test cho kiểm thử và clip mẫu FFmpeg. Không đổi schema, migration, biến bí mật hoặc dữ liệu dev.
+
+| Tiêu chí | Kết quả | Kiểm chứng |
+|---|---|---|
+| Quyền và bố cục | PASS | Chrome chuyển Guest sang đăng nhập, User thấy 403, Admin vào tổng quan. API từ chối đọc ảnh nháp không có Bearer. Bộ test DB kiểm tra khóa, đổi quyền, thu hồi và bảo vệ Admin cuối. Kiểm tra chiều rộng 390, 768, 1440 px, menu và Escape. |
+| Danh mục, xuất bản, dữ liệu công khai | PASS | Tạo thể loại, quốc gia, nghệ sĩ, phim lẻ và phim bộ. Kiểm tra lỗi tên trắng từ API, phân công diễn viên và danh sách phim tham gia. Tạo mùa, tập, công khai và đọc chi tiết bằng phiên User khác. Tạo và sửa banner, xóa mềm phim, khôi phục về nháp. |
+| Media | PASS | Upload PNG và MP4 qua giao diện, chạy worker thật trên job của fixture, kiểm tra READY, MP4 và HLS_MASTER, Chrome giải mã bản xem trước. Bộ test media kiểm tra bổ sung retry, cancel, quyền, tham chiếu, phụ đề, HLS và MP4. |
+| Kiểm duyệt, thông báo, thống kê và cấu hình | PASS | Gỡ điểm, ẩn bình luận, ghi chú và tiếp nhận báo cáo, khóa tài khoản thử. Lên lịch thông báo cho tài khoản thử, kiểm tra SCHEDULED, SENT và DELIVERED. Lọc audit theo Admin, đọc KPI và kiểm tra giới hạn thời lượng. Bộ test API kiểm tra cài đặt, bảo trì, phân quyền và số liệu. |
+| Build, test và hồi quy | PASS | `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (13 Jest, 6 HTTP, 9 Vitest lúc đầu). Sau bổ sung kiểm thử kỳ UTC và GMT+7, `npm test -w apps/web` đạt 12/12. `npm run test:db` 28/28, 3 migration không drift. `npm run test:media` 8/8. Từ apps/api, `node --test dist/test/viewer.integration.js` 1/1. `npm run test:admin` 1/1. Tổng 69 test riêng biệt. |
+
+Tệp chính ở `apps/web/src/admin/`, `apps/web/src/main.tsx`, `apps/web/src/services/`, API people và media, `apps/api/test/console.integration.ts`, package.json và lockfile. Xem [hướng dẫn](../README.md#quản-trị-trên-trình-duyệt), [contract](API_CONTRACT.md#web-quản-trị) và [quyết định](DECISIONS.md).
+
+Giới hạn kiểm chứng gồm Chrome headless trên Windows, chưa kiểm tra Safari, Firefox, trình đọc màn hình hoặc mọi tổ hợp lỗi của từng biểu mẫu. Cảnh báo bỏ sửa áp dụng khi đóng form, bấm liên kết và rời tài liệu, chưa bao phủ mọi thao tác Back/Forward nội bộ. Lọc danh mục và bộ chọn quan hệ tải lần lượt các trang, chưa đo hiệu năng dữ liệu lớn. Vite cảnh báo chunk chính và HLS.js trên 500 kB. Dùng tài khoản ADMIN local để rà soát tại /admin trước khi merge thủ công.
+
+---
+
 # 08 · Frontend MovieX cho Guest và User
 
 14/12/2026 · Nhánh `feature/viewer-experience` từ main `ff31aa6` sau khi merge giai đoạn 07. **PASS trong phạm vi local đã kiểm tra bằng Chrome headless.**
