@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "media:sample": "tsc && node dist/scripts/media-sample.js",
+    "test:viewer": "npm run db:test:migrate && tsc && node --test dist/test/viewer.integration.js",
     "test:media": "npm run db:test:migrate && tsc && node --test dist/test/media.integration.js",
     "auth:keys": "node scripts/init-secrets.mjs",
     "mail:copy": "tsx scripts/copy-mail.ts",
