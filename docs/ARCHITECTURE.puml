@@ -1,17 +1,17 @@
 @startuml
-title MovieX local — 03 và các kết nối dự kiến
+title MovieX local — 04 và các kết nối dự kiến
 left to right direction
 actor "Người dùng" as user
 component "React SPA\nRouter · Query · Zod" as spa
 component "Vite :5173" as vite
-component "NestJS :3000\nAuth · Users · Health · OpenAPI" as nest
+component "NestJS :3000\nAuth · Users · Catalog · Health · OpenAPI" as nest
 database "MySQL 8.x" as db
 folder "storage ngoài public root" as disk
 component "FFmpeg / FFprobe" as ff
 user --> spa
 spa --> vite : cùng origin
 vite --> nest : /api và /media
-nest --> db : Prisma 7 · tài khoản và phiên
+nest --> db : Prisma 7 · tài khoản, phiên, danh mục và audit
 nest --> disk : hộp thư mã hóa
 nest ..> disk : media
 nest ..> ff : job chuyển mã

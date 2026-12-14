@@ -1,17 +1,18 @@
 # Ma trận quyền
 
-Đã triển khai health, tài khoản, hồ sơ, avatar mẫu, tùy chọn, phiên và kiểm thử RBAC. Các chức năng catalog, phát phim, tương tác và quản trị dữ liệu thuộc bước sau. Admin kế thừa quyền User, vẫn chịu điều kiện xác minh và sở hữu.
+Đã triển khai health, tài khoản, hồ sơ, avatar mẫu, tùy chọn, phiên, danh mục công khai và API quản trị nội dung. Upload, phát phim, tương tác và quản trị tài khoản thuộc bước sau. Admin kế thừa quyền User, vẫn chịu điều kiện xác minh và sở hữu.
 
 | Thao tác | Guest | User | Admin |
 |---|---|---|---|
 | Health, Swagger local | Có | Có | Có |
 | GET /test/admin chỉ trong test | 401 | 403 | 204 |
-| Catalog đã publish, trailer hợp lệ | Có | Có | Có |
+| Metadata đã publish, banner đang hoạt động | Có | Có | Có |
 | Đăng ký, đăng nhập, khôi phục | Có | Qua luồng tài khoản | Qua luồng tài khoản |
 | Phát phim, tập, phụ đề private | Không | Đã xác minh | Đã xác minh |
 | Hồ sơ, phiên, lịch sử, bookmark, thông báo | Không | Của mình | Của mình |
 | Rating, bình luận, reply, report | Không | Tạo và sửa nội dung của mình theo contract | Như User |
-| Xem draft, CRUD catalog, banner, upload, publish | Không | Không | Có |
+| Preview nháp, CRUD catalog, banner, credit, sắp tập, publish, restore | 401 | 403 | Có |
+| Upload media (dự kiến) | Không | Không | Có |
 | Khóa, đổi role, thu hồi phiên người khác | Không | Không | Có, giữ Admin hoạt động cuối |
 | Moderation, xử lý report, gửi thông báo | Không | Không | Có audit |
 | Dashboard, settings, audit | Không | Không | Có, loại secret |

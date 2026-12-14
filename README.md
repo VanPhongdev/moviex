@@ -16,7 +16,7 @@
 
 ## 🎬 Giới thiệu
 
-**MovieX** có API tài khoản, hồ sơ, phiên và phân quyền trên NestJS, Prisma và MySQL. Web React hiển thị trạng thái HTTP và xử lý liên kết xác minh, đặt lại mật khẩu. Chưa có giao diện đăng nhập đầy đủ, catalog hay phát phim.
+**MovieX** có API tài khoản, hồ sơ, phiên, phân quyền, danh mục phim và quản trị nội dung trên NestJS, Prisma và MySQL. Web React hiển thị trạng thái HTTP và xử lý liên kết xác minh, đặt lại mật khẩu. Giao diện danh mục, đăng nhập đầy đủ và phát phim chưa triển khai.
 
 ## Chạy local
 
@@ -128,6 +128,19 @@ npm run test:db
 ```
 
 Build tạo apps/api/dist và apps/web/dist. npm test dùng Jest cho unit, node:test + Supertest cho HTTP, Vitest + Testing Library cho React và cổng loopback đóng để kiểm tra 503. npm run test:db dùng riêng TEST_DATABASE_URL, chạy db:test:migrate, status, diff và kiểm thử thật. DB test giữ seed và Admin kiểm thử có mật khẩu ngẫu nhiên. Fixture tương tác rollback, tài khoản kiểm thử auth được dọn theo ID. Không có lệnh reset.
+
+## Thử API danh mục
+
+Sau khi migrate, seed và chạy API local, mở [danh sách phim](http://127.0.0.1:3000/api/v1/movies), [phim mẫu](http://127.0.0.1:3000/api/v1/movies/demo-movie-0) hoặc [banner đang bật](http://127.0.0.1:3000/api/v1/banners/active). Ví dụ PowerShell để kiểm tra phân trang và trạng thái phát
+
+```powershell
+$page = Invoke-RestMethod 'http://127.0.0.1:3000/api/v1/movies?sort=latest&limit=3'
+$page.items | Select-Object title, slug, availability, playable
+```
+
+Trong [Swagger](http://127.0.0.1:3000/api/docs), dùng access token của Admin local qua Authorize để thử các route `/admin`. Tạo phim sẽ lưu nháp. Dùng preview theo ID trước khi publish, sau đó đọc chi tiết công khai theo slug. Xem [hợp đồng và ví dụ JSON](docs/API_CONTRACT.md#danh-mục-phim). Metadata đã xuất bản vẫn trả `PENDING` và `playable=false`. Không cần FFmpeg, tệp media hay biến môi trường mới.
+
+`npm run test:db` bao gồm kiểm thử catalog bằng Supertest trên moviex_test. Bộ test tạo và dọn dữ liệu riêng, kiểm tra quyền, giao dịch, lịch banner, hoán đổi tập, tìm kiếm và xếp hạng.
 
 ## Thay đổi schema
 
