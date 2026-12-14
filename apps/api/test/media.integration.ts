@@ -130,6 +130,7 @@ test('multipart validation, owner avatar, artwork, private draft trailer and ref
   await upload('VIDEO', clip, 'fake.png', 'video/mp4', episode).expect(400)
   await upload('POSTER', image, 'x.png', 'image/jpeg').expect(400)
   await upload('SUBTITLE', Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\n<script>'), 'x.vtt', 'text/vtt').expect(400)
+  await upload('SUBTITLE', Buffer.from('WEBVTT\n\n1'), 'incomplete.vtt', 'text/vtt').expect(400)
   await upload('SUBTITLE', Buffer.alloc(MiB + 100), 'big.vtt', 'text/vtt').expect(413)
   const avatar = base + '/users/me/avatar'
   const own = await api.post(avatar).set('Authorization', user).attach('file', image, 'test.png').expect(201)
@@ -296,6 +297,9 @@ test('published playback, protected files, view deduplication and session revoca
     }
   }
   assert.match(await text(names[4]), /WEBVTT/)
+  const missing = await file('360-99999.ts', ticket).expect(404)
+  assert.equal(missing.body.code, 'HTTP_404')
+  assert.ok(!missing.text.includes('storage'))
   const view = () => api.post(url + 'view').set('Origin', origin).set('Cookie', ticket)
   await view().expect(409)
   await wait(3100)

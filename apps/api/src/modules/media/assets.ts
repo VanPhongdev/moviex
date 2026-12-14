@@ -17,7 +17,9 @@ export function vtt(bytes: Buffer) {
   for (const cue of cues) {
     const lines = cue.split('\n')
     if (/^\d+$/.test(lines[0])) lines.shift()
-    const range = lines.shift()!.split(' --> ')
+    const timing = lines.shift()
+    if (!timing) throw new BadRequestException()
+    const range = timing.split(' --> ')
     if (range.length !== 2 || !range.every(t => /^(?:\d{2}:)?[0-5]\d:[0-5]\d\.\d{3}$/.test(t)) ||
         time(range[0]) < previous || time(range[0]) >= time(range[1]) ||
         !lines.length || lines.some(line => !line.trim() || /[<>&]/.test(line))) throw new BadRequestException()
