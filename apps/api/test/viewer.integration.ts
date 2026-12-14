@@ -5,7 +5,9 @@ import { join, resolve } from 'node:path'
 import { config } from 'dotenv'
 import { chromium, type Browser } from 'playwright-core'
 import { preview } from 'vite'
-import { DevOutbox } from '../src/modules/auth/outbox.js'
+import { DevOutbox, readLetter } from '../src/modules/auth/outbox.js'
+import { ConfigService } from '@nestjs/config'
+import { readdir, readFile, unlink, rmdir } from 'node:fs/promises'
 import { MediaWorker } from '../src/modules/media/worker.js'
 import { Assets } from '../src/modules/media/assets.js'
 import { disk } from '../src/modules/media/storage.js'
@@ -48,6 +50,7 @@ async function cleanup() {
     await tx.mediaAsset.deleteMany({ where: { uploadedById: admin } })
     await tx.refreshSession.deleteMany({ where: { userId } })
     await tx.emailVerificationToken.deleteMany({ where: { userId } })
+    await tx.passwordResetToken.deleteMany({ where: { userId } })
     await tx.notificationPreference.deleteMany({ where: { userId } })
     await tx.user.deleteMany({ where: { id: userId } })
   })
@@ -60,9 +63,26 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
   const { createApp } = await import('../src/app.js')
   const app = await createApp()
   let browser: Browser | undefined, server: Awaited<ReturnType<typeof preview>> | undefined
-  let link = ''
-  app.get(DevOutbox).deliver = async (letter) => {
-    if (letter.to === email) link = letter.link
+  const dir = resolve('../../storage', 'mail-test-' + admin)
+  class TestMailbox extends DevOutbox {
+    protected directory() {
+      return dir
+    }
+  }
+  const configService = app.get(ConfigService)
+  const box = new TestMailbox(configService)
+  app.get(DevOutbox).deliver = box.deliver.bind(box)
+  async function takeMail(kind: string) {
+    const files = await readdir(dir)
+    assert.equal(files.length, 1)
+    const path = join(dir, files[0])
+    const data = await readFile(path)
+    const letter = readLetter(data, configService.getOrThrow('OUTBOX_SECRET'))
+    assert.equal(letter.to, email)
+    assert.ok(letter.link.startsWith(origin + '/' + kind + '#token='))
+    assert.ok(!data.includes(email) && !data.includes(new URL(letter.link).hash.slice(7)))
+    await unlink(path)
+    return letter.link
   }
   try {
     await seed(db)
@@ -78,6 +98,14 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
         proxy: { '/api': target, '/media': target },
       },
     })
+    for (const path of ['/api/v1/health', '/api/v1/health/ready']) {
+      const response = await fetch(origin + path)
+      assert.equal(response.status, 200)
+      assert.deepEqual(await response.json(), { status: 'ok' })
+    }
+    assert.ok((await fetch(origin + '/api/docs')).ok)
+    const { paths } = await (await fetch(origin + '/api/docs-json')).json()
+    assert.ok(paths['/api/v1/admin/dashboard'].get && paths['/api/v1/episodes/{id}/playback'].post)
     const actor = { id: admin, role: 'ADMIN' as const, familyId: randomUUID() }
     await db.user.create({
       data: {
@@ -112,7 +140,7 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
       },
     })
     const assets = app.get(Assets)
-    const input = await assets.upload(actor, 'VIDEO', await pattern(12), episodeId)
+    const input = await assets.upload(actor, 'VIDEO', await pattern(36), episodeId)
     assert.ok(input.job)
     await app.get(MediaWorker).once(input.job.id)
     const track = await assets.upload(actor, 'SUBTITLE', await caption())
@@ -143,6 +171,8 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const field = (name: string) => page.getByLabel(name, { exact: true })
     const text = (s: string) => page.getByText(s, { exact: true }).first()
+    await page.goto('/page-inconnue')
+    await page.getByText(/404 ·/).waitFor()
     await page.goto('/')
     await page.locator('.hero h1').waitFor()
     await page.locator('.track .card').first().waitFor()
@@ -160,6 +190,8 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
     await field('Tìm phim').fill(title)
     await page.locator('.suggest a').first().waitFor()
     await button('Tìm kiếm').click()
+    await field('Loại phim').selectOption('MOVIE')
+    await page.waitForURL(/kind=MOVIE/)
     await page.locator('.cards a[href="/movie/' + movieId + '"]').click()
     await text('Xem ngay').click()
     await text('Đăng ký').click()
@@ -168,8 +200,7 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
     await field('Mật khẩu').fill(password)
     await button('Đăng ký').click()
     await page.getByText(/Đã đăng ký/).waitFor()
-    assert.ok(link)
-    await page.goto(link)
+    await page.goto(await takeMail('verify-email'))
     await button('Xác minh email').click()
     await page.getByText(/đã được xác minh/).waitFor()
     await page.goto('/login?next=/movie/' + movieId)
@@ -212,13 +243,29 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
       v.muted = true
       return v.play()
     })
-    await page.waitForFunction(() => document.querySelector('video')!.currentTime > 2)
+    await video.evaluate((v: HTMLVideoElement) => {
+      v.textTracks[0].mode = 'showing'
+    })
+    await page.waitForFunction(() => !!document.querySelector('video')?.textTracks[0]?.cues?.length)
+    const autosave = await page.waitForResponse(
+      (r) => r.url().endsWith('/history/' + episodeId) && r.request().method() === 'PUT',
+      { timeout: 25000 },
+    )
+    assert.equal(autosave.status(), 200)
+    await page.waitForFunction(() => document.querySelector('video')!.currentTime > 17)
     await fit()
     const saved = page.waitForResponse(
       (r) => r.url().endsWith('/history/' + episodeId) && r.request().method() === 'PUT',
     )
     await video.evaluate((v: HTMLVideoElement) => v.pause())
     assert.equal((await saved).status(), 200)
+    const second = await browser.newPage({ baseURL: origin })
+    await second.goto('/login?next=/watch/' + episodeId)
+    await second.getByLabel('Email', { exact: true }).fill(email)
+    await second.getByLabel('Mật khẩu', { exact: true }).fill(password)
+    await second.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await second.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 8)
+    await second.close()
     await page.reload()
     await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) >= 2)
     const hls = page.waitForResponse((r) => r.url().endsWith('/master.m3u8'))
@@ -229,7 +276,7 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
       v.muted = true
       return v.play()
     })
-    await page.waitForFunction(() => document.querySelector('video')!.currentTime > 4)
+    await page.waitForFunction(() => document.querySelector('video')!.currentTime > 19)
     await video.evaluate((v: HTMLVideoElement) => v.pause())
     await page.locator('.bottom a[href="/my-list"]').click()
     await text(title).waitFor()
@@ -259,12 +306,29 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
     await button('Xóa tất cả').click()
     await button('Xác nhận xóa').click()
     await text('Không có nội dung phù hợp.').waitFor()
+    await page.goto('/forgot-password')
+    await field('Email').fill(email)
+    await button('Quên mật khẩu').click()
+    await page.getByText(/Nếu tài khoản đủ điều kiện/).waitFor()
+    await page.goto(await takeMail('reset-password'))
+    const replacement = randomUUID()
+    await field('Mật khẩu mới').fill(replacement)
+    await field('Nhập lại mật khẩu').fill(replacement)
+    await button('Đặt lại mật khẩu').click()
+    await page.getByText(/Đã đổi mật khẩu/).waitFor()
+    await page.goto('/login?next=/profile')
+    await field('Email').fill(email)
+    await field('Mật khẩu').fill(replacement)
+    await button('Đăng nhập').click()
+    await text(email).waitFor()
     assert.deepEqual(errors, [])
   } finally {
     await browser?.close()
     await server?.close()
     await app.close()
     await cleanup()
+    for (const file of await readdir(dir).catch(() => [])) await unlink(join(dir, file))
+    await rmdir(dir).catch(() => undefined)
     await db.$disconnect()
   }
 })

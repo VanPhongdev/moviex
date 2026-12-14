@@ -112,7 +112,8 @@ function Screen({
   const [save] = useState(() => saver(id, initial, () => block(true)))
   const active = useRef(false)
   const offset = useRef(resumeAt(initial))
-  const resume = useRef(false)
+  const resume = useRef(continued)
+  const firstAutoPlay = useRef(continued)
   const counted = useRef(false)
   const movie = info.data
   function seek(delta: number) {
@@ -264,8 +265,12 @@ function Screen({
             const el = e.currentTarget
             el.currentTime = offset.current
             el.playbackRate = speed
-            if (resume.current || continued) {
-              if (!resume.current) el.muted = true
+            if (resume.current) {
+              resume.current = false
+              if (firstAutoPlay.current) {
+                el.muted = true
+                firstAutoPlay.current = false
+              }
               void el.play().catch(() => toast('Nhấn phát để tiếp tục'))
             }
           }}

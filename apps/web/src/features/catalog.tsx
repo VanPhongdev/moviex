@@ -54,21 +54,28 @@ export function WatchButton({ film }: { film?: Detail }) {
     <span className="muted">Chưa có nguồn phát</span>
   ) : null
 }
-type Banner = { assetId: string | null; movie: { id: string; slug: string; title: string } }
-function Hero({ films }: { films: Film[] }) {
-  const banners = useData<Page<Banner>>('/banners/active')
+type Slide = Pick<Film, 'id' | 'slug' | 'title'>
+type Banner = { id: string; title: string; description: string | null; assetId: string | null; movie: Slide }
+function Hero({ featured, banners }: { featured: Film[]; banners: Banner[] }) {
+  const films: Slide[] = [
+    ...banners.map((b) => b.movie),
+    ...featured.filter((f) => !banners.some((b) => b.movie.id === f.id)),
+  ].slice(0, 6)
   const [index, set] = useState(0)
   const [paused, pause] = useState(false)
   const [focus, setFocus] = useState(false)
   const reduced = useReducedMotion()
-  const current = films[index] ?? films[0]
-  const info = useData<Detail>('/movies/' + current.slug)
+  const selected = index < films.length ? index : 0
+  const banner = banners[selected]
+  const slide = films[selected]
+  const info = useData<Detail>('/movies/' + slide.slug)
+  const current = info.data ?? featured.find((f) => f.id === slide.id)
   useEffect(() => {
     if (paused || focus || reduced || films.length < 2) return
     const timer = setInterval(() => set((i) => (i + 1) % films.length), 10000)
     return () => clearInterval(timer)
   }, [paused, focus, reduced, films.length])
-  const backdrop = banners.data?.items.find((b) => b.movie.id === current.id)?.assetId ?? current.backdropId
+  const backdrop = banner?.assetId ?? current?.backdropId
   return (
     <section
       className="hero scene"
@@ -79,29 +86,29 @@ function Hero({ films }: { films: Film[] }) {
       {backdrop ? (
         <img className="back" alt="" src={art(backdrop)} />
       ) : (
-        current.slug !== 'demo-movie-0' && (
+        slide.slug !== 'demo-movie-0' && (
           <div className="heroPoster">
-            <Poster film={current} />
+            <Poster film={current ?? slide} />
           </div>
         )
       )}
       <motion.div
         className="heroText"
-        key={current.id}
+        key={banner?.id ?? slide.id}
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
       >
         <div className="eyebrow">Phim nổi bật</div>
-        <h1>{current.title}</h1>
-        <Facts film={current} />
-        <p>{info.data?.synopsis}</p>
+        <h1>{banner?.title || slide.title}</h1>
+        {current && <Facts film={current} />}
+        <p>{banner?.description && !banner.id.startsWith('demo-banner-') ? banner.description : info.data?.synopsis}</p>
         <div className="row">
           <WatchButton film={info.data} />
-          <Link className={current.playable ? 'btn glass' : 'btn primary'} to={detail(current.slug)}>
+          <Link className={current?.playable ? 'btn glass' : 'btn primary'} to={detail(slide.slug)}>
             <Info />
             Chi tiết
           </Link>
-          <Bookmark id={current.id} />
+          <Bookmark id={slide.id} />
         </div>
       </motion.div>
       {films.length > 1 && (
@@ -127,9 +134,9 @@ function Hero({ films }: { films: Film[] }) {
           </Button>
           {films.map((f, i) => (
             <button
-              key={f.id}
-              aria-label={f.title}
-              aria-pressed={i === index}
+              key={banners[i]?.id ?? f.id}
+              aria-label={banners[i]?.title || f.title}
+              aria-pressed={i === selected}
               className="dot"
               onClick={() => set(i)}
             />
@@ -158,15 +165,17 @@ export function RecentCard({ item }: { item: Recent }) {
 export function Home() {
   const { user } = useSession()
   const featured = useData<Page<Film>>('/movies/featured?limit=6')
+  const banners = useData<Page<Banner>>('/banners/active?limit=6', false, true, 60000)
   const recent = useData<Page<Recent>>(me + '/continue-watching', true)
   const genres = useData<Page<Label>>(genresUrl)
   return (
     <>
       <Result query={featured}>
         {(data) =>
-          data.items.length > 0 ? (
+          data.items.length || banners.data?.items.length ? (
             <Hero
-              films={[...data.items].sort(
+              banners={banners.data?.items ?? []}
+              featured={[...data.items].sort(
                 (a, b) =>
                   Number(b.playable) - Number(a.playable) ||
                   Number(b.id === 'demo-movie-0') - Number(a.id === 'demo-movie-0'),
