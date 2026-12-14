@@ -11,4 +11,4 @@ Phân kỳ đề xuất theo SPEC. Chỉ bắt đầu bước kế khi nhánh tr
 | 05 | Storage, FFmpeg, API phát và kiểm thử trình duyệt | Upload, job, Range, HLS có quyền, VTT, biến thể thật |
 | 06 | Tiến độ, gợi ý, bookmark, điểm, bình luận, báo cáo và thông báo cá nhân | Tách tài khoản, chống ghi cũ, resume, quyền sở hữu và chống gửi lặp |
 | 07 | Quản trị user, moderation, thông báo, dashboard, settings và audit | Race Admin cuối, retry lịch gửi, đối chiếu KPI với MySQL và bảo trì |
-| 08 | Giao diện và tài liệu | Playwright, responsive, accessibility, hồi quy đầy đủ và sơ đồ PlantUML |
+| 08 | Giao diện Guest/User và Player React | Playwright với MySQL test, MP4, HLS, 390/768/1440 px, bàn phím và hồi quy |

@@ -1,3 +1,24 @@
+# 08 · Frontend MovieX cho Guest và User
+
+14/12/2026 · Nhánh `feature/viewer-experience` từ main `ff31aa6` sau khi merge giai đoạn 07. **PASS trong phạm vi local đã kiểm tra bằng Chrome headless.**
+
+| Tiêu chí | Kết quả | Bằng chứng |
+|---|---|---|
+| Nền tảng và API | PASS | npm run db:validate, db:status và db:drift. Ba migration hiện hành, không drift. npm run db:seed cập nhật mô tả mặc định và thể loại mẫu. node dist/scripts/media-sample.js từ apps/api xác nhận hai clip mẫu dev READY và PUBLISHED. Không reset. Bổ sung POST /auth/bootstrap, movieSlug khi cấp quyền phát và lọc ids cho bình luận của tôi. Không đổi schema hoặc khóa môi trường |
+| Giao diện Guest | PASS | Sao chép banner, đối chiếu SHA-256 khớp bản gốc. 10 ảnh minh họa mới cho seed. Playwright chạy qua Vite proxy vào Nest và moviex_test, kiểm tra hero, cuộn hàng phim bằng bàn phím, tìm kiếm có gợi ý, chi tiết và chuyển Guest tới đăng nhập. Vitest kiểm tra query theo URL và giới hạn redirect |
+| Đăng nhập, dữ liệu cá nhân | PASS | Đăng ký, xác minh bằng thư test trong RAM, đăng nhập, chấm điểm, thêm và sửa bình luận, báo cáo, đánh dấu đọc và xóa thông báo, xem hồ sơ. Đăng xuất, đăng nhập lại, kiểm tra danh sách và lịch sử, xác nhận xóa lịch sử. Vitest kiểm tra lỗi form, refresh đồng thời, 403, rollback bookmark và tách cache, thông báo |
+| Player | PASS | FFmpeg tạo clip 12 giây trên test. Chrome phát MP4, tạm dừng ghi PUT history, tải lại về mốc đã lưu, chọn Auto và phát HLS qua master.m3u8 thật. Kiểm tra helper resume. Bộ media đối chiếu quyền, Range, VTT, nhiều phiên, xung đột revision và lượt xem |
+| Responsive | PASS | Xem ảnh trang chủ và kiểm tra scrollWidth ở 390, 768, 1440 px với reduced motion. Kiểm tra thêm chiều rộng chi tiết, Player, hồ sơ và lịch sử ở 390 px. Luồng E2E kết thúc không có pageerror hoặc console.error |
+| Build và hồi quy | PASS | npm run lint, npm run typecheck, npm run build, npm test (13 Jest, 6 HTTP và Vitest), npm test -w apps/web đạt 9/9 sau bổ sung test. npm run test:db đạt 28/28. Chạy lại node --test --test-concurrency=1 dist/test/mysql.integration.js dist/test/activity.integration.js dist/test/media.integration.js từ apps/api đạt 18/18, gồm 8 media. npm run test:viewer đạt 1/1. Tổng 65 test riêng biệt |
+
+Đã sửa lỗi biên dịch ban đầu và lỗi ResizeObserver đọc phần tử đã tháo khi rời trang. Một lượt tạo clip báo BadRequest từ tiến trình FFmpeg, chạy lại bộ viewer riêng qua node --test dist/test/viewer.integration.js thành công. Vite cảnh báo chunk chính và HLS.js trên 500 kB sau minify. Player và HLS.js tải tách riêng.
+
+Tệp chính ở `apps/web/src/main.tsx`, `theme.css`, `ui.tsx`, `features/`, `services/`, `assets/`, `viewer.test.tsx`, `apps/api/test/viewer.integration.ts`, `apps/api/prisma/catalog.ts` và module auth, activity, media. Xem [README](../README.md), [contract](API_CONTRACT.md#web-guestuser) và [quyết định](DECISIONS.md).
+
+Chưa kiểm thử trực tiếp trên browser với Safari/iOS và thiết bị cảm ứng thật, PiP và toàn màn hình, HLS native và từng mức chất lượng, bật tắt phụ đề, tự chuyển tập, gia hạn sau 14 phút, nhiều tab, lỗi 401/403 và bảo trì trực tiếp trong UI. Chưa chạy toàn bộ biến thể lọc, trailer, thao tác avatar, tùy chọn, đổi mật khẩu, thu hồi phiên, reset qua thư, trả lời và xóa bình luận bằng trình duyệt. Một số luồng có test API hoặc component riêng. Chưa đánh giá bằng trình đọc màn hình. Khi trình duyệt không hỗ trợ Web Locks, chỉ gộp refresh trong một tab.
+
+Chủ repo kiểm tra và merge thủ công khi chấp thuận. Máy mới cần env local, MySQL, seed, FFmpeg và media:sample để xem clip mẫu. Không triển khai UI Admin hay bắt đầu giai đoạn sau.
+
 # 07 · API quản trị, thống kê và audit
 
 14/12/2026 · `feature/admin-console` từ main `00df59d`, sau khi merge bước 06 · **PASS trong phạm vi backend local**.
