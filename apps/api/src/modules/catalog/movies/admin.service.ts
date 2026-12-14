@@ -83,7 +83,7 @@ export class MovieAdmin {
 
   edit(actor: Principal, id: string, input: EditMovie) {
     checkPatch(input)
-    return this.store.write(actor, 'Movie', 'update', async tx => {
+    return this.store.modify(actor, 'Movie', 'update', id, async tx => {
       const movie = required(await tx.movie.findFirst({ where: { id, deletedAt: null } }))
       await validate(tx, input, movie)
       if (movie.kind === 'MOVIE' && input.durationSeconds !== undefined && await tx.videoSource.count({
@@ -103,7 +103,7 @@ export class MovieAdmin {
   }
 
   state(actor: Principal, id: string, action: 'publish' | 'unpublish' | 'delete' | 'restore') {
-    return this.store.write(actor, 'Movie', action, async tx => {
+    return this.store.modify(actor, 'Movie', action, id, async tx => {
       const movie = required(await tx.movie.findUnique({ where: { id } }))
       if (Boolean(movie.deletedAt) !== (action === 'restore')) throw new ConflictException()
       const publish = action === 'publish'

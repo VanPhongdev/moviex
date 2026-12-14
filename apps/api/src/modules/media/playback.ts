@@ -1,3 +1,4 @@
+import { available } from '../../common/settings.js'
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common'
 import { randomBytes, createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -69,6 +70,7 @@ export class Playback {
   }
 
   async issue(user: Principal, id: string, preview: boolean, res: Response) {
+    if (user.role !== 'ADMIN') await available(this.prisma.client)
     if (preview && user.role !== 'ADMIN') throw new ForbiddenException()
     const row = await this.episode(id, preview)
     for (const name of ['video.mp4', 'master.m3u8']) await disk.file(row.source.asset.storageKey, name)
@@ -97,6 +99,7 @@ export class Playback {
       select: { id: true },
     })
     if (!session) throw new UnauthorizedException()
+    if (ticket.role !== 'ADMIN') await available(this.prisma.client)
     const row = await this.episode(id, ticket.preview)
     if (row.source.assetId !== ticket.asset) throw new UnauthorizedException()
     return { row, ticket }

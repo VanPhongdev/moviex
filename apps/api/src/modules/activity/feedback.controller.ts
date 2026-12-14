@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
 import type { Tx } from '../catalog/store.js'
 import { pageOf, paging, required, visible } from '../catalog/store.js'
-import { Current, Public, type Principal } from '../auth/policy.js'
+import { Current, Public, Viewing, type Principal } from '../auth/policy.js'
 import { Page } from '../catalog/catalog.dto.js'
 import { Paginated } from '../catalog/http.js'
 import { EditComment, limit, member, NewComment, RatingDto, Report, Score } from './activity.dto.js'
@@ -25,6 +25,7 @@ async function summary(tx: Tx, userId: string, movieId: string) {
 }
 
 @ApiTags('feedback')
+@Viewing()
 @Controller('movies')
 export class PublicFeedback {
   constructor(private readonly store: ActivityStore) {}

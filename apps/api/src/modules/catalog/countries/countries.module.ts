@@ -70,17 +70,17 @@ class AdminCountryController {
   @Patch(':id')
   edit(@Current() actor: Principal, @Param('id') id: string, @Body() input: EditLabel) {
     checkPatch(input)
-    return this.store.write(actor, 'Country', 'update', tx => edit(tx, id, input))
+    return this.store.modify(actor, 'Country', 'update', id, tx => edit(tx, id, input))
   }
 
   @Delete(':id')
   remove(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Country', 'delete', tx => state(tx, id, 'delete'))
+    return this.store.modify(actor, 'Country', 'delete', id, tx => state(tx, id, 'delete'))
   }
 
   @Post(':id/restore') @Updated()
   restore(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Country', 'restore', tx => state(tx, id, 'restore'))
+    return this.store.modify(actor, 'Country', 'restore', id, tx => state(tx, id, 'restore'))
   }
 }
 

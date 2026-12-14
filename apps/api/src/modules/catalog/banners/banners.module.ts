@@ -87,17 +87,17 @@ class AdminBannerController {
   @Patch(':id')
   edit(@Current() actor: Principal, @Param('id') id: string, @Body() input: EditBanner) {
     checkPatch(input)
-    return this.store.write(actor, 'Banner', 'update', tx => edit(tx, id, input))
+    return this.store.modify(actor, 'Banner', 'update', id, tx => edit(tx, id, input))
   }
 
   @Delete(':id')
   remove(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Banner', 'delete', tx => state(tx, id, 'delete'))
+    return this.store.modify(actor, 'Banner', 'delete', id, tx => state(tx, id, 'delete'))
   }
 
   @Post(':id/restore') @Updated()
   restore(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Banner', 'restore', tx => state(tx, id, 'restore'))
+    return this.store.modify(actor, 'Banner', 'restore', id, tx => state(tx, id, 'restore'))
   }
 }
 
