@@ -1,10 +1,11 @@
 # Ma trận quyền
 
-Chỉ hàng đầu đã triển khai. Các hàng sau là yêu cầu kiểm thử backend. Admin kế thừa quyền User, vẫn chịu điều kiện xác minh và sở hữu.
+Đã triển khai health, tài khoản, hồ sơ, avatar mẫu, tùy chọn, phiên và kiểm thử RBAC. Các chức năng catalog, phát phim, tương tác và quản trị dữ liệu thuộc bước sau. Admin kế thừa quyền User, vẫn chịu điều kiện xác minh và sở hữu.
 
 | Thao tác | Guest | User | Admin |
 |---|---|---|---|
 | Health, Swagger local | Có | Có | Có |
+| GET /test/admin chỉ trong test | 401 | 403 | 204 |
 | Catalog đã publish, trailer hợp lệ | Có | Có | Có |
 | Đăng ký, đăng nhập, khôi phục | Có | Qua luồng tài khoản | Qua luồng tài khoản |
 | Phát phim, tập, phụ đề private | Không | Đã xác minh | Đã xác minh |

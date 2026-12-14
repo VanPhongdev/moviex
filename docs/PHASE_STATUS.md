@@ -1,3 +1,24 @@
+# 03 · Xác thực, tài khoản và phân quyền
+
+14/12/2026 · `feature/account-auth` từ main 338a470 · **PASS trong phạm vi API local và dev outbox**. Đã xác nhận merge bước 02. Không thay đổi migration hoặc seed dev.
+
+| Tiêu chí | Kết quả | Kiểm chứng |
+|---|---|---|
+| Môi trường và hồi quy 01–02 | PASS | npm run db:status, db:drift và db:validate. MySQL local 3306, không drift. npm run auth:keys chạy hai lần, sáu khóa khác nhau giữa hai env. npm audit --audit-level=moderate báo 0 lỗ hổng |
+| Build và phân tích tĩnh | PASS | npm run lint, npm run typecheck, npm run build từ root đều thành công |
+| Unit, HTTP, web | PASS | npm test đạt 13 Jest, 6 node:test + Supertest, 3 Vitest. Kiểm tra giới hạn UTF-8, cấu hình, thư mã hóa trên đĩa, phát hiện chỉnh sửa, health 503, CORS, OpenAPI, liên kết web và hồi quy kết nối |
+| Đăng ký và khôi phục | PASS | npm run test:db đạt 10/10 trên moviex_test, gồm 6 nhóm auth và 4 nhóm DB cũ. Kiểm tra trùng email đồng thời, chưa xác minh, sai mật khẩu, cooldown, token hết hạn, dùng lại, reset và đổi mật khẩu vô hiệu phiên |
+| JWT, cookie, CSRF và thu hồi | PASS | Kiểm tra chữ ký, hạn, issuer, audience, thuật toán, Origin thiếu/sai, HttpOnly, Strict, path, refresh hết hạn, rotation, replay đồng thời, revoke, logout một và tất cả, lock, throttle 429 |
+| RBAC và riêng tư | PASS | Probe Admin lần lượt 401/403/204. Chặn đổi role, email, state, chặn thu hồi phiên người khác. Cập nhật tên, avatar mẫu, preferences. Kiểm tra qua Vite trên dev trả 404 cho probe, 401 cho users/me thiếu JWT, 200 cho readiness và Swagger |
+
+Lần chạy đầu bộ HTTP trong Jest FAIL vì nạp CommonJS/ESM của throttler trên Node 22. Đã chuyển smoke HTTP sang node:test và chạy lại toàn bộ thành công. Jest vẫn cảnh báo VM modules thử nghiệm.
+
+**Tệp chính** gồm apps/api/src/modules/auth và users, bootstrap, config, common, scripts, env mẫu, test, apps/web/src/features/auth, main.tsx, vite.config.ts, manifests, lockfile, README và tài liệu API, kiến trúc, quyết định, ma trận quyền.
+
+**Giới hạn**. Supertest dùng adapter thư trong RAM. Unit test kiểm tra ghi đọc file mã hóa thực trong thư mục tạm. Chưa thao tác clipboard thật hay chạy trình duyệt đầu cuối. Không gửi thư ngoài, không tích hợp SMTP. Chỉ có hai trang nhận liên kết. Không triển khai giao diện tài khoản đầy đủ hay upload. Đọc README để tạo khóa ở máy khác và cấu hình Admin tùy chọn. Chủ repo kiểm tra và merge thủ công trước bước tiếp theo.
+
+---
+
 # 02 · MySQL, Prisma và seed
 
 ### Kiểm tra lại cấu hình từ tệp · 14/12/2026
