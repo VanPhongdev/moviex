@@ -53,7 +53,7 @@ export class Playback {
     const row = required(await this.prisma.client.episode.findFirst({
       where: { id, ...published, season: { ...published, movie: published } },
       select: {
-        id: true, durationSeconds: true,
+        id: true, durationSeconds: true, season: { select: { movie: { select: { slug: true } } } },
         sources: { where: readySource, select: {
           type: true, height: true, bitrate: true, assetId: true, asset: { select: { storageKey: true } },
         }, orderBy: { height: 'desc' } },
@@ -82,7 +82,7 @@ export class Playback {
     this.tickets.set(hash(token), { ...user, episode: row.id, asset: row.source.assetId, preview, expires: now + ttl })
     res.cookie('moviex_play', token, { path, httpOnly: true, sameSite: 'strict', maxAge: ttl, secure: false })
     return {
-      episodeId: row.id, expiresIn: ttl / 1000, durationSeconds: row.durationSeconds,
+      episodeId: row.id, movieSlug: row.season.movie.slug, expiresIn: ttl / 1000, durationSeconds: row.durationSeconds,
       sources: row.sources.map(({ type, bitrate, height }) => ({
         type, height, bitrate, url: path + (type === 'MP4' ? 'video.mp4' : type === 'HLS_MASTER' ? 'master.m3u8' : height + '.m3u8'),
       })),

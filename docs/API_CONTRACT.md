@@ -1,6 +1,6 @@
 # Hợp đồng HTTP MovieX
 
-## Đã triển khai · 01–07
+## Đã triển khai · 01–08
 
 Base local `http://127.0.0.1:3000/api/v1`. Vite chuyển tiếp nguyên đường dẫn.
 OpenAPI sinh từ controller và DTO tại [JSON](http://127.0.0.1:3000/api/docs-json), [Swagger UI](http://127.0.0.1:3000/api/docs). Đây là nguồn đối chiếu khi chạy.
@@ -22,6 +22,7 @@ Base `/api/v1`. Gửi JSON với Content-Type application/json. DTO từ chối 
 | POST /auth/verify-email | Public | token | 204, 400 nếu sai, hết hạn hoặc đã dùng |
 | POST /auth/resend-verification | Public | email | 202 message chung |
 | POST /auth/login | O | email, password | 200 accessToken, expiresIn và Set-Cookie. 401 nếu sai, chưa xác minh, bị khóa hoặc ngừng hoạt động |
+| POST /auth/bootstrap | O C | Không | 200 và xoay phiên như refresh khi hợp lệ, 204 không có phiên hợp lệ. Không dùng cho retry API. Giới hạn 30 lần/phút/IP |
 | POST /auth/refresh | O C | Không | 200 như login, 401 nếu phiên không hợp lệ, bị thu hồi hoặc replay |
 | POST /auth/logout | O C | Không | 204 thu hồi phiên cookie và xóa cookie, idempotent |
 | POST /auth/logout-all | B O | Không | 204 thu hồi tất cả phiên và xóa cookie |
@@ -121,7 +122,7 @@ Base /api/v1 trừ đường dẫn bắt đầu /media. Upload dùng multipart/f
 | POST, GET /users/me/avatar | 201 upload và gắn ảnh hoặc 200 tải ảnh PNG của mình. PUT vẫn chọn ảnh mẫu |
 | DELETE /users/me/avatar/:id | 200 xóa avatar đã upload của mình, 404 nếu không sở hữu |
 | GET /media/artwork/:id, /media/trailers/:id | Ảnh PNG hoặc MP4 công khai đang gắn với đối tượng hiển thị, còn lại 404 |
-| POST /episodes/:id/playback | 200 episodeId, durationSeconds, expiresIn, sources, subtitles. Query preview=true chỉ cho Admin, mặc định false. Không có nguồn hợp lệ hoặc bị ẩn trả 404 |
+| POST /episodes/:id/playback | 200 episodeId, movieSlug, durationSeconds, expiresIn, sources, subtitles. Query preview=true chỉ cho Admin, mặc định false. Không có nguồn hợp lệ hoặc bị ẩn trả 404 |
 | GET, HEAD /media/playback/:id/:file | Cookie moviex_play. video.mp4, master.m3u8, :height.m3u8, :height-00000.ts hoặc :track.vtt. 401 khi thiếu/sai ticket hoặc phiên hết hiệu lực. 404 nếu file ngoài danh sách hoặc mất quyền công khai |
 | POST /media/playback/:id/view | Cookie cùng Origin hợp lệ, không body. 200 `{"counted":true}` hoặc false nếu đã tính trong cùng cửa sổ. 403 preview hoặc Origin sai, 409 chưa đủ thời gian |
 
@@ -168,7 +169,7 @@ Revision dùng chung cho lịch sử tài khoản, kể cả khi chuyển tập,
 | GET /movies/:movieId/ratings | Công khai. Trang điểm kèm user.displayName, updatedAt và ratingAverage. total là số đánh giá chưa xóa |
 | GET, PUT, DELETE /movies/:movieId/rating | PUT `{"score":9}`, số nguyên 1–10. 200 ví dụ `{"score":9,"ratingCount":2,"ratingAverage":8.5}`. Chưa chấm trả score null, chưa có điểm trả ratingAverage null |
 | GET /movies/:movieId/comments | Công khai. Trang phẳng mới nhất trước gồm id, movieId, parentId, body, createdAt, updatedAt và user.displayName. Ẩn cả phản hồi của bình luận gốc bị ẩn hoặc xóa |
-| GET /users/me/comments | Trang bình luận đang hiển thị do mình viết |
+| GET /users/me/comments | Trang bình luận đang hiển thị do mình viết. Query tùy chọn ids gồm 1–100 ID cách nhau bằng dấu phẩy, chỉ trả phần thuộc tài khoản gọi. Web dùng để xác định quyền sửa/xóa trên từng trang |
 | POST /movies/:movieId/comments | 201. Gửi `{"body":"Mình thích đoạn kết."}` hoặc thêm parentId của bình luận gốc cùng phim để trả lời một cấp |
 | PATCH, DELETE /comments/:id | Chỉ chủ tài khoản. PATCH body văn bản trả 200, DELETE xóa mềm trả 204. Không sửa trạng thái kiểm duyệt |
 | POST /reports | 201 với id báo cáo. Ví dụ `{"target":"movie","targetId":"demo-movie-0","type":"SUBTITLE","description":"Phụ đề chậm ở giây thứ ba."}` |
@@ -194,6 +195,12 @@ RELEASE dành cho người đã lưu phim và bật releases khi nội dung xu�
 400 sai DTO, điểm, thời lượng hoặc cha. 401 thiếu phiên hoặc khóa. 404 không thấy, không thuộc mình hoặc bị ẩn. 409 xung đột dữ liệu hoặc tắt bình luận. 429 vượt giới hạn mỗi tài khoản theo từng route trong 60 giây, gồm thêm bookmark 40, lưu tiến độ 20, gửi báo cáo 8, tạo hoặc sửa comment và ghi hoặc xóa điểm 12.
 
 Response có Cache-Control no-store. Web dùng cache RAM riêng theo userId, phiên, tài nguyên và query. Không dùng localStorage. Khi đổi tài khoản, logout hoặc refresh thất bại, hủy request cũ và xóa cache cá nhân trước khi render phiên sau. Sau thao tác ghi, làm mới các danh sách liên quan, thống kê và gợi ý. Khi chấm điểm, cập nhật cả chi tiết và danh sách công khai. Khi đọc hoặc xóa thông báo, làm mới số chưa đọc.
+
+## Web Guest/User
+
+Các đường dẫn web cùng origin đi qua Vite. /, /movies, /series, /search, /browse và /movie/:slug dùng catalog công khai. /register, /login, /forgot-password, /resend-verification, /verify-email và /reset-password dùng auth. /watch/:episodeId, /profile, /history, /my-list và /notifications yêu cầu phiên. /terms và /privacy đọc /settings/public. /health trên web kiểm tra GET /api/v1/health. Đường dẫn khác có màn hình 404.
+
+Ví dụ /browse?genre=demo-genre-2&sort=rating&page=1 lấy trang 18 phim từ /movies. /search dùng gợi ý sau 300 ms và gửi truy vấn đầy đủ khi xác nhận. /movies và /series cố định kind. Đăng nhập nhận next là đường dẫn nội bộ. Web gửi Bearer khi gọi API cá nhân, dùng cookie cùng origin cho refresh và phát media. GET avatar tải qua Bearer rồi tạo URL blob tạm. 401 trên request cá nhân được thử lại tối đa một lần sau refresh, ngoại trừ sai mật khẩu hiện tại. 403 hiện thông báo. 409 khi lưu lịch sử dừng hàng đợi của tập và yêu cầu tải lại.
 
 ## Quy ước chung
 

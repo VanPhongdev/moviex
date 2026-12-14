@@ -1,8 +1,8 @@
 @startuml
-title MovieX local — 07
+title MovieX local — 08
 left to right direction
 actor "Người dùng" as user
-component "React SPA\nRouter · Query · Zod" as spa
+component "React SPA\nRouter · Query · Zustand · Zod" as spa
 component "Vite :5173" as vite
 component "NestJS :3000\nAuth · Users · Catalog · Media · Activity · Admin · Health · OpenAPI" as nest
 database "MySQL 8.x" as db
@@ -10,6 +10,9 @@ folder "storage ngoài public root" as disk
 component "FFmpeg / FFprobe" as ff
 user --> spa
 spa --> vite : cùng origin
+component "Player React\nMP4 · HLS.js · WebVTT" as player
+spa --> player : tập đã chọn
+player --> vite : cookie phát, tiến độ và lượt xem
 vite --> nest : /api và /media
 nest --> db : Prisma 7 · tài khoản, phiên, danh mục và audit
 nest --> disk : hộp thư mã hóa

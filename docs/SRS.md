@@ -1,6 +1,6 @@
 # Đặc tả yêu cầu MovieX
 
-[MOVIEX_SPEC](../MOVIEX_SPEC.md) là chuẩn chi tiết. Phạm vi hiện tại gồm F01–F03 và backend F04–F08. Giao diện catalog, điều khiển Player và giao diện Admin là yêu cầu dự kiến.
+[MOVIEX_SPEC](../MOVIEX_SPEC.md) là chuẩn chi tiết. Phạm vi hiện tại gồm backend F01–F08 và giao diện Guest/User. Giao diện Admin thuộc bước sau.
 
 | ID | Nhu cầu | Điều kiện kiểm chứng |
 |---|---|---|

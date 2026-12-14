@@ -16,7 +16,7 @@
 
 ## 🎬 Giới thiệu
 
-**MovieX** có API tài khoản, danh mục, quản trị nội dung và tài khoản, kiểm duyệt, thống kê, thông báo, xử lý media và phát MP4/HLS có phân quyền trên NestJS, Prisma và MySQL. Web React hiển thị trạng thái HTTP và xử lý liên kết xác minh, đặt lại mật khẩu. Giao diện danh mục, đăng nhập đầy đủ và trình phát React chưa triển khai.
+**MovieX** có API tài khoản, danh mục, quản trị nội dung và tài khoản, kiểm duyệt, thống kê, thông báo, xử lý media và phát MP4/HLS có phân quyền trên NestJS, Prisma và MySQL. Web React hỗ trợ Guest khám phá, tìm kiếm và xem chi tiết. Tài khoản đã xác minh có thể phát MP4/HLS, lưu phim, tiếp tục xem, chấm điểm, bình luận và quản lý hồ sơ. Giao diện Admin chưa triển khai.
 
 ## Chạy local
 
@@ -78,7 +78,7 @@ npm run dev
 
 npm ci tự sinh client. Chạy lại db:generate khi schema thay đổi. db:migrate dùng Prisma migrate deploy để áp dụng lịch sử SQL đã commit vào MySQL local, không reset. Nếu DB đã có bảng ngoài lịch sử migration, dừng để kiểm tra trước khi áp dụng.
 
-Mở [MovieX](http://localhost:5173), [health](http://127.0.0.1:3000/api/v1/health) và [Swagger](http://127.0.0.1:3000/api/docs). Nest có thể sẵn sàng sau Vite vài giây. Nếu thấy lỗi, chờ Nest báo khởi động xong rồi nhấn **Thử lại**. Web kiểm tra lại mỗi 30 giây khi tab hoạt động. Dừng bằng Ctrl+C.
+Mở [MovieX](http://localhost:5173), [health](http://127.0.0.1:3000/api/v1/health) và [Swagger](http://127.0.0.1:3000/api/docs). Nest có thể sẵn sàng sau Vite vài giây. Nếu thấy lỗi, chờ Nest báo khởi động xong rồi nhấn **Thử lại**. [Trang kiểm tra kết nối](http://localhost:5173/health) kiểm tra lại mỗi 30 giây khi tab hoạt động. Dừng bằng Ctrl+C.
 
 Muốn chạy riêng, mở hai terminal tại root và dùng `npm run dev:api` cùng `npm run dev:web`. Trên PowerShell có thể thay npm bằng npm.cmd cho mọi lệnh.
 
@@ -101,7 +101,7 @@ Nếu cổng bận, đổi PORT cùng API_PORT và đổi WEB_PORT cùng cổng 
 
 ## Seed
 
-Seed thêm 12 phim hư cấu, 5 thể loại, 3 quốc gia, 6 người, 3 banner và 3 thiết lập. Chạy lại không ghi đè dữ liệu seed đã có. Không tạo nguồn phát. Ảnh để trống dùng fallback có nhãn “Ảnh minh họa MovieX” từ banner gốc khi xây dựng catalog.
+Seed thêm 12 phim hư cấu, 9 thể loại, 3 quốc gia, 6 người, 3 banner và 3 thiết lập. Với 10 phim mẫu công khai, seed cập nhật mô tả mặc định cũ nếu ID, slug và tiêu đề còn khớp, bổ sung liên kết thể loại cho các phim còn giữ mô tả mẫu. Không tạo nguồn phát. Ảnh thật được ưu tiên, phim mẫu thiếu poster dùng ảnh tạo riêng có nhãn Minh họa. Bản sao banner gốc dùng cho Ga cuối trên mây.
 
 Để tạo Admin đã xác minh, đặt cả SEED_ADMIN_EMAIL và SEED_ADMIN_PASSWORD trong apps/api/.env trước khi chạy db:seed, sau đó bỏ hai biến. Dùng mật khẩu ngẫu nhiên ít nhất 12 ký tự, tối đa 72 byte UTF-8, đặt trong dấu nháy nếu có #. Bỏ trống cả hai để chỉ seed catalog. Email Admin có sẵn giữ nguyên mật khẩu. Email thuộc User làm seed thất bại, không tự nâng quyền.
 
@@ -117,6 +117,14 @@ Sau khi tạo cả hai tệp env của API, chạy `npm run auth:keys` từ root
 
 Tài khoản Admin tạo qua seed như trên. GET /api/v1/test/admin chỉ có trong app test, không mở trên máy chủ dev. Lệnh `npm run test:db` kiểm tra Guest, User, Admin bằng tài khoản test ngẫu nhiên và adapter thư trong RAM.
 
+## Khám phá và xem phim trên web
+
+1. Sau khi chuẩn bị env và MySQL, chạy `npm run db:seed` và `npm run media:sample` theo [hướng dẫn FFmpeg](docs/MEDIA_LOCAL.md). Bỏ qua tạo clip nếu chỉ muốn xem danh mục. Chạy `npm run dev` rồi truy cập đúng WEB_ORIGIN, mặc định [localhost:5173](http://localhost:5173).
+2. Mở [Đăng ký](http://localhost:5173/register), dùng email riêng và mật khẩu ít nhất 12 ký tự, tối đa 72 byte UTF-8. Thực hiện bước sao chép liên kết từ hộp thư local ở trên rồi xác minh và đăng nhập. Có thể yêu cầu gửi lại ở /resend-verification.
+3. Tìm “Ga cuối trên mây” hoặc “Mùa gió ngược”. Nhấn dấu cộng để lưu phim. Xem ngay chỉ xuất hiện khi API có tập phát được. Clip mẫu là hình kiểm thử kèm âm thanh tự tạo. Tạm dừng rồi mở /history để kiểm tra tiến độ. Khi đã xem ít nhất 90%, lần phát tiếp bắt đầu từ đầu.
+4. Trình phát dùng thanh điều khiển trình duyệt cho âm lượng, thanh thời gian, toàn màn hình và phụ đề. Chọn MP4, Auto HLS hoặc mức phân giải thực nếu được hỗ trợ. Phím K hoặc Space phát/dừng, ← → tua 10 giây, M bật/tắt tiếng, F toàn màn hình, T chế độ rạp. Nút PiP phụ thuộc trình duyệt. Tự chuyển tập cần người xem bật, tập kế tiếp tự phát tắt tiếng. Nếu có xung đột tiến độ, tải lại để nhận bản lưu của thiết bị khác.
+5. /profile quản lý hồ sơ, tùy chọn, phiên và mật khẩu. /my-list, /notifications và /history yêu cầu đăng nhập. Điều khoản và quyền riêng tư chỉ hiển thị nội dung đã cấu hình. Mục quản trị vẫn dùng Swagger.
+
 ## Kiểm tra từ root
 
 ```sh
@@ -125,9 +133,13 @@ npm run typecheck
 npm run build
 npm test
 npm run test:db
+npm run test:media
+npm run test:viewer
 ```
 
 Build tạo apps/api/dist và apps/web/dist. npm test dùng Jest cho unit, node:test + Supertest cho HTTP, Vitest + Testing Library cho React và cổng loopback đóng để kiểm tra 503. npm run test:db dùng riêng TEST_DATABASE_URL, chạy db:test:migrate, status, diff và kiểm thử thật. DB test giữ seed và Admin kiểm thử có mật khẩu ngẫu nhiên. Fixture tương tác rollback, tài khoản kiểm thử auth được dọn theo ID. Không có lệnh reset.
+
+Chạy các bộ test DB, media và viewer lần lượt. `npm run test:viewer` build React, kiểm tra migration moviex_test, chạy Vite preview ở 127.0.0.1:5189 và Nest cổng tạm, dùng Chrome headless qua Playwright Core. Cần FFmpeg, FFprobe và Chrome, đặt CHROME_PATH nếu khác đường dẫn mặc định Windows. Test giữ seed, dùng email ngẫu nhiên, thư xác minh trong RAM, clip riêng và dọn fixture theo ID. Ảnh kiểm tra trang chủ nằm trong apps/api/dist, không đưa vào Git.
 
 ## Thử API danh mục
 
@@ -177,7 +189,7 @@ Trong [Swagger](http://127.0.0.1:3000/api/docs), dùng Authorize với access to
 2. GET /api/v1/users/me/history/demo-movie-1-episode-1 và lấy revision. PUT cùng đường dẫn với seconds và revision vừa đọc. Kiểm tra GET /api/v1/users/me/continue-watching từ phiên khác của cùng tài khoản.
 3. GET /api/v1/users/me/recommendations, /api/v1/users/me/stats và /api/v1/users/me/notifications. Kiểm tra tùy chọn nhận thông báo trong GET /api/v1/users/me.
 
-Xem [API và ví dụ](docs/API_CONTRACT.md#cá-nhân-hóa-và-tương-tác) cho điểm, bình luận, báo cáo, hộp thông báo và xử lý 409 khi tiến độ thay đổi. Giai đoạn này chỉ triển khai backend. Chưa có màn hình cá nhân hóa, kiểm duyệt hoặc lập lịch gửi thông báo quản trị.
+Xem [API và ví dụ](docs/API_CONTRACT.md#cá-nhân-hóa-và-tương-tác) cho điểm, bình luận, báo cáo, hộp thông báo và xử lý 409 khi tiến độ thay đổi. Các màn hình cá nhân hóa đọc và ghi qua API, còn thao tác kiểm duyệt và lên lịch thuộc API Admin.
 
 ## API quản trị local
 
