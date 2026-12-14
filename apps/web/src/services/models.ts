@@ -44,6 +44,7 @@ export type Recent = {
   completed: boolean
 }
 export type Profile = {
+  role: 'ADMIN' | 'USER'
   id: string
   email: string
   displayName: string

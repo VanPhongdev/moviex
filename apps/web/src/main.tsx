@@ -28,6 +28,7 @@ const Account = lazy(() => import('./features/account').then((m) => ({ default: 
 const Notifications = lazy(() => import('./features/account').then((m) => ({ default: m.Notifications })))
 const History = lazy(() => import('./features/account').then((m) => ({ default: m.History })))
 const Player = lazy(() => import('./features/player'))
+const Admin = lazy(() => import('./admin/Layout'))
 class Boundary extends Component<{ children: ReactNode }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -220,6 +221,15 @@ function App() {
       </Empty>
     )
   if (!ready) return <Skeleton />
+  if (/^\/admin(?:\/|$)/.test(pathname))
+    return (
+      <Boundary key={epoch}>
+        <Suspense fallback={<Skeleton />}>
+          <Admin />
+        </Suspense>
+        <div role="status" className={notice ? 'toast' : ''}>{notice}</div>
+      </Boundary>
+    )
   const maintenance =
     settings.data?.MAINTENANCE && /^\/(?:$|movies|movie\/|watch\/|series|search|browse)/.test(pathname)
   return (
