@@ -1,5 +1,5 @@
 @startuml
-title MovieX local — 08
+title MovieX local
 left to right direction
 actor "Người dùng" as user
 component "React SPA\nRouter · Query · Zustand · Zod" as spa
@@ -9,6 +9,10 @@ database "MySQL 8.x" as db
 folder "storage ngoài public root" as disk
 component "FFmpeg / FFprobe" as ff
 user --> spa
+actor "Quản trị viên" as admin
+component "Giao diện /admin\nRecharts và quản lý nội dung" as console
+admin --> console
+console --> spa : phiên và client dùng chung
 spa --> vite : cùng origin
 component "Player React\nMP4 · HLS.js · WebVTT" as player
 spa --> player : tập đã chọn

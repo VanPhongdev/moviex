@@ -8,7 +8,7 @@
 
 *Dự án website xem phim trực tuyến.*
 
-![Trạng thái khởi tạo](https://img.shields.io/badge/Tr%E1%BA%A1ng%20th%C3%A1i-Kh%E1%BB%9Fi%20t%E1%BA%A1o-E50914?style=for-the-badge)
+[Hướng dẫn User](docs/USER_GUIDE.md) · [Quản trị](docs/ADMIN_GUIDE.md) · [Đối chiếu SPEC](docs/REQUIREMENTS_TRACEABILITY.md) · [Kiểm thử local](docs/TEST_REPORT.md)
 
 </div>
 
@@ -16,7 +16,7 @@
 
 ## 🎬 Giới thiệu
 
-**MovieX** có API tài khoản, danh mục, quản trị nội dung và tài khoản, kiểm duyệt, thống kê, thông báo, xử lý media và phát MP4/HLS có phân quyền trên NestJS, Prisma và MySQL. Web React hỗ trợ Guest khám phá, tìm kiếm và xem chi tiết. Tài khoản đã xác minh có thể phát MP4/HLS, lưu phim, tiếp tục xem, chấm điểm, bình luận và quản lý hồ sơ. Giao diện Admin chưa triển khai.
+**MovieX** có API tài khoản, danh mục, quản trị nội dung và tài khoản, kiểm duyệt, thống kê, thông báo, xử lý media và phát MP4/HLS có phân quyền trên NestJS, Prisma và MySQL. Web React hỗ trợ Guest khám phá, tìm kiếm và xem chi tiết. Tài khoản đã xác minh có thể phát MP4/HLS, lưu phim, tiếp tục xem, chấm điểm, bình luận và quản lý hồ sơ. Khu vực /admin dùng chung tài khoản và API, có quản lý nội dung, media, người dùng, thông báo, cấu hình và nhật ký.
 
 ## Chạy local
 
@@ -56,6 +56,19 @@ SELECT VERSION();
 ```
 
 Tạo hai tài khoản local trong Workbench với mật khẩu riêng. Giới hạn quyền DDL và DML vào đúng schema. Cấp moviex_app quyền trên moviex_dev và moviex_shadow, moviex_tester chỉ trên moviex_test. Không dùng root trong app. Sửa REPLACE_ME trong apps/api/.env và apps/api/.env.test. Nếu đã có env từ bước 01, bổ sung thủ công các biến thiếu theo file mẫu. Mã hóa phần mật khẩu theo percent-encoding, không thêm query hoặc fragment. Chỉ dùng localhost hoặc 127.0.0.1. Tên user gồm chữ ASCII, số, gạch dưới hoặc gạch ngang, tối đa 32 ký tự.
+
+Trong Workbench, dùng Administration → Users and Privileges → Add Account. Đặt Limit to Hosts Matching là 127.0.0.1 cho kết nối TCP cùng địa chỉ. Trong Account Limits nhập 0 cho các ô số trống, kể cả Max Queries. Dùng Schema Privileges → Add Entry → Selected schema để chọn từng DB. Cấp SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP và REFERENCES trên các schema được phân công. Không cấp quyền toàn máy chủ. Kiểm tra bằng kết nối riêng từng tài khoản và `SELECT CURRENT_USER(), VERSION();`. Lỗi Access denied cần đối chiếu host, tài khoản và mật khẩu trước khi sửa quyền.
+
+Nếu dùng mysql CLI trên Linux/macOS hoặc PowerShell thay Workbench, tạo tài khoản mới trong phiên quản trị cục bộ. Nếu tài khoản đã tồn tại, kiểm tra quyền hiện có trước.
+
+```sql
+CREATE USER 'moviex_app'@'127.0.0.1' IDENTIFIED BY RANDOM PASSWORD;
+CREATE USER 'moviex_tester'@'127.0.0.1' IDENTIFIED BY RANDOM PASSWORD;
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES ON `moviex\_dev`.* TO 'moviex_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES ON `moviex\_test`.* TO 'moviex_tester'@'127.0.0.1';
+```
+
+Cú pháp sinh mật khẩu yêu cầu MySQL 8.0.18 trở lên. Giữ kết quả riêng, mã hóa phần password trong URL và không chia sẻ màn hình. Chỉ thêm quyền schema shadow khi cần tạo migration.
 
 | Biến | Tệp | Database bắt buộc |
 |---|---|---|
@@ -123,7 +136,7 @@ Tài khoản Admin tạo qua seed như trên. GET /api/v1/test/admin chỉ có t
 2. Mở [Đăng ký](http://localhost:5173/register), dùng email riêng và mật khẩu ít nhất 12 ký tự, tối đa 72 byte UTF-8. Thực hiện bước sao chép liên kết từ hộp thư local ở trên rồi xác minh và đăng nhập. Có thể yêu cầu gửi lại ở /resend-verification.
 3. Tìm “Ga cuối trên mây” hoặc “Mùa gió ngược”. Nhấn dấu cộng để lưu phim. Xem ngay chỉ xuất hiện khi API có tập phát được. Clip mẫu là hình kiểm thử kèm âm thanh tự tạo. Tạm dừng rồi mở /history để kiểm tra tiến độ. Khi đã xem ít nhất 90%, lần phát tiếp bắt đầu từ đầu.
 4. Trình phát dùng thanh điều khiển trình duyệt cho âm lượng, thanh thời gian, toàn màn hình và phụ đề. Chọn MP4, Auto HLS hoặc mức phân giải thực nếu được hỗ trợ. Phím K hoặc Space phát/dừng, ← → tua 10 giây, M bật/tắt tiếng, F toàn màn hình, T chế độ rạp. Nút PiP phụ thuộc trình duyệt. Tự chuyển tập cần người xem bật, tập kế tiếp tự phát tắt tiếng. Nếu có xung đột tiến độ, tải lại để nhận bản lưu của thiết bị khác.
-5. /profile quản lý hồ sơ, tùy chọn, phiên và mật khẩu. /my-list, /notifications và /history yêu cầu đăng nhập. Điều khoản và quyền riêng tư chỉ hiển thị nội dung đã cấu hình. Mục quản trị vẫn dùng Swagger.
+5. /profile quản lý hồ sơ, tùy chọn, phiên và mật khẩu. /my-list, /notifications và /history yêu cầu đăng nhập. Điều khoản và quyền riêng tư chỉ hiển thị nội dung đã cấu hình. Quản trị viên dùng /admin hoặc Swagger.
 
 ## Kiểm tra từ root
 
@@ -135,11 +148,15 @@ npm test
 npm run test:db
 npm run test:media
 npm run test:viewer
+npm run test:admin
+npm audit
 ```
 
 Build tạo apps/api/dist và apps/web/dist. npm test dùng Jest cho unit, node:test + Supertest cho HTTP, Vitest + Testing Library cho React và cổng loopback đóng để kiểm tra 503. npm run test:db dùng riêng TEST_DATABASE_URL, chạy db:test:migrate, status, diff và kiểm thử thật. DB test giữ seed và Admin kiểm thử có mật khẩu ngẫu nhiên. Fixture tương tác rollback, tài khoản kiểm thử auth được dọn theo ID. Không có lệnh reset.
 
-Chạy các bộ test DB, media và viewer lần lượt. `npm run test:viewer` build React, kiểm tra migration moviex_test, chạy Vite preview ở 127.0.0.1:5189 và Nest cổng tạm, dùng Chrome headless qua Playwright Core. Cần FFmpeg, FFprobe và Chrome, đặt CHROME_PATH nếu khác đường dẫn mặc định Windows. Test giữ seed, dùng email ngẫu nhiên, thư xác minh trong RAM, clip riêng và dọn fixture theo ID. Ảnh kiểm tra trang chủ nằm trong apps/api/dist, không đưa vào Git.
+Chạy các bộ test DB, media, viewer và admin lần lượt. `npm run test:viewer` build React, kiểm tra migration moviex_test, chạy Vite preview ở 127.0.0.1:5189 và Nest cổng tạm, dùng Chrome headless qua Playwright Core. Cần FFmpeg, FFprobe và Chrome, đặt CHROME_PATH nếu khác đường dẫn mặc định Windows. Test giữ seed, dùng email ngẫu nhiên, thư xác minh và reset mã hóa trong storage/mail-test-<UUID>, clip riêng và dọn fixture theo ID. Ảnh kiểm tra trang chủ nằm trong apps/api/dist, không đưa vào Git.
+
+Chạy từng lệnh và dừng khi có lỗi. Trên macOS có thể dùng `export CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`, Linux dùng `export CHROME_PATH="$(command -v google-chrome)"` nếu đã cài Chrome. Trên PowerShell đặt `$env:CHROME_PATH` nếu trình duyệt ở vị trí khác. Cần bản hỗ trợ H.264 và AAC. Không chạy hai bộ tích hợp đồng thời trên cùng moviex_test. Nếu gặp xung đột fixture hoặc schema lạ, kiểm tra DB và quyền thay vì reset.
 
 ## Thử API danh mục
 
@@ -210,12 +227,16 @@ Kiểm thử lần lượt `npm run test:db` và `npm run test:media` trên movi
 
 ## Quản trị trên trình duyệt
 
-Chạy `npm ci` nếu vừa cập nhật lockfile, kiểm tra cấu hình MySQL và Admin seed ở trên, rồi chạy `npm run dev`. Mở [trang quản trị](http://127.0.0.1:5173/admin) bằng cùng host đã cấu hình WEB_ORIGIN. Đăng nhập bằng tài khoản ADMIN đã xác minh. Tài khoản USER nhận 403. Quản trị vẫn truy cập được trong chế độ bảo trì.
+Chạy `npm ci` nếu vừa cập nhật lockfile, kiểm tra cấu hình MySQL và Admin seed ở trên, rồi chạy `npm run dev`. Mở [trang quản trị](http://localhost:5173/admin) bằng cùng host đã cấu hình WEB_ORIGIN. Đăng nhập bằng tài khoản ADMIN đã xác minh. Tài khoản USER nhận 403. Quản trị vẫn truy cập được trong chế độ bảo trì.
 
 1. Trong Phim, tạo bản nháp và gắn ảnh hợp lệ. Phim lẻ có tập 0 tự tạo. Với phim bộ, tạo mùa và tập trong hai mục tương ứng. Phần Xem / sửa liên kết trực tiếp tới nguồn từng tập.
 2. Trong Kho media, chọn tập, tải MP4 có quyền và đợi FFmpeg. Thanh tải chỉ đo byte gửi. Kiểm tra trạng thái READY, phát thử, gắn WebVTT, sau đó công khai tập, mùa phim bộ và phim. Xem [giới hạn media](docs/MEDIA_LOCAL.md). Tệp đã tải có thể còn trong kho khi bỏ sửa, chỉ xóa được tệp hết tham chiếu.
 3. Banner chỉ chọn phim đang công khai. Giờ lên lịch banner và thông báo là GMT+7. Tổng quan dùng ngày UTC và loại trừ ngày kết thúc. Khi thử thông báo, chỉ chọn tài khoản thử và mở Lịch sử giao để kiểm tra kết quả.
 4. Chạy riêng `npm run test:admin` sau các bộ DB, media và viewer. Cần moviex_test riêng không có lịch chờ, Chrome (CHROME_PATH hoặc đường dẫn Windows mặc định), FFmpeg, FFprobe và cổng 5190 trống. Bài kiểm thử dùng Vite preview, Nest cổng động và tài khoản tạm, tự dọn dữ liệu do bài kiểm thử tạo.
+
+## Tài liệu bàn giao
+
+[SRS](docs/SRS.md) · [Phân quyền](docs/ROLE_PERMISSION_MATRIX.md) · [Kiến trúc](docs/ARCHITECTURE.puml) · [Ca sử dụng](docs/USE_CASES.puml) · [Lớp](docs/CLASSES.puml) · [Hoạt động](docs/ACTIVITY.puml) · [Xác thực](docs/SEQUENCE_AUTH.puml) · [Xem phim](docs/SEQUENCE_WATCH.puml) · [Xuất bản](docs/SEQUENCE_PUBLISH.puml) · [Báo cáo kiểm thử](docs/TEST_REPORT.md)
 
 ## Thay đổi schema
 

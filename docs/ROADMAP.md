@@ -13,3 +13,4 @@ Phân kỳ đề xuất theo SPEC. Chỉ bắt đầu bước kế khi nhánh tr
 | 07 | Quản trị user, moderation, thông báo, dashboard, settings và audit | Race Admin cuối, retry lịch gửi, đối chiếu KPI với MySQL và bảo trì |
 | 08 | Giao diện Guest/User và Player React | Playwright với MySQL test, MP4, HLS, 390/768/1440 px, bàn phím và hồi quy |
 | 09 | Giao diện quản trị React | Guard, thống kê, quản lý nội dung và video, kiểm duyệt, lịch giao, cài đặt và audit với MySQL test |
+| 10 | Kiểm thử và bàn giao local | [Truy vết](REQUIREMENTS_TRACEABILITY.md), [kết quả](TEST_REPORT.md), cài sạch, rà soát quyền, hồi quy và tài liệu |

@@ -1,0 +1,25 @@
+# Hướng dẫn người xem MovieX
+
+Mở địa chỉ WEB_ORIGIN do người thiết lập cung cấp, mặc định http://localhost:5173. Không chuyển qua lại giữa localhost và 127.0.0.1 trong cùng phiên.
+
+## Khám phá
+
+- Trang chủ có phim nổi bật, thịnh hành, mới cập nhật và hàng phim theo thể loại. Khi giảm chuyển động được bật, banner không tự chạy. Dùng Tab để chọn hàng phim và phím trái, phải để cuộn.
+- Mở /search để tìm theo tên Việt, tên gốc, diễn viên hoặc đạo diễn. Chọn loại, năm, thể loại, quốc gia, trạng thái, chất lượng và cách sắp xếp trên trang duyệt. Sao chép URL để giữ bộ lọc.
+- Trang /movie/:slug hiển thị thông tin, đoàn phim, tập và phim liên quan. Khách xem được trailer đã gắn hợp lệ. Nếu chưa có nguồn phát, quản trị viên cần bổ sung và công khai tập.
+
+## Tài khoản
+
+1. Đăng ký tại /register với email riêng, họ tên, mật khẩu tối thiểu 12 ký tự và tối đa 72 byte UTF-8.
+2. Trên máy local, làm theo [hướng dẫn mở thư](../README.md#tài-khoản-và-thư-local). Mở liên kết rồi bấm Xác minh email. Dùng /resend-verification khi cần thư mới, chờ 60 giây giữa hai lần gửi.
+3. Đăng nhập ở /login. Quên mật khẩu thì mở /forgot-password, dùng thư mới nhất trong 15 phút và nhập mật khẩu mới hai lần. Sau khi đổi mật khẩu, đăng nhập lại trên các thiết bị.
+4. Trong /profile, thay tên, ảnh đại diện, tùy chọn thông báo, mật khẩu và thu hồi các phiên không còn dùng. Không chia sẻ thư, clipboard, file env hoặc ảnh có thông tin đăng nhập.
+
+## Xem và tương tác
+
+- Bấm Xem ngay hoặc chọn tập. /watch/:episodeId bắt đầu bằng MP4. Chọn Auto để dùng HLS khi trình duyệt hỗ trợ, hoặc chọn một mức có thật. Bật phụ đề từ điều khiển video khi có track. PiP phụ thuộc trình duyệt.
+- Khi focus ngoài điều khiển, K hoặc dấu cách phát/dừng, ← và → tua 10 giây, M bật/tắt tiếng, F toàn màn hình, T chế độ rạp. Tự phát tập sau cần chọn bật, trình duyệt có thể yêu cầu bấm phát.
+- Tiến độ tự lưu khoảng 15 giây khi phát, lúc dừng, tua, kết thúc hoặc rời trang. Từ 90% trở lên, xem lại bắt đầu từ đầu. Nếu phiên khác vừa lưu, tải lại để lấy tiến độ mới. /history cho xóa từng tập hoặc toàn bộ, số lượt xem chung được giữ.
+- Nút dấu cộng lưu vào /my-list. Chọn lại để gỡ. Mỗi tài khoản có một điểm 1–10 mỗi phim. Viết bình luận văn bản thuần, trả lời và sửa hoặc xóa nội dung của mình. Khi báo lỗi, ghi phim, tập và thời điểm gặp sự cố, tránh thông tin cá nhân.
+- /notifications hiển thị thông báo đã giao. Đánh dấu đã đọc hoặc xóa chỉ ảnh hưởng hộp thư của bạn. Điều khoản và quyền riêng tư ở /terms và /privacy.
+- Gặp lỗi phát, thử tải lại hoặc chuyển về MP4. Kiểm tra /health và liên hệ quản trị nếu vẫn lỗi. Khi đăng xuất, dữ liệu tài khoản trong bộ nhớ trình duyệt được xóa.

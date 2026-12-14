@@ -1,0 +1,37 @@
+@startuml
+title Từ bản nháp đến xem tiếp
+start
+:Tạo phim nháp;
+if (Phim lẻ?) then (có)
+  :Tạo tự động mùa 0 và tập 0;
+else (không)
+  :Admin thêm mùa và tập;
+endif
+:Tải MP4 có quyền và kiểm tra đầu vào;
+if (Hợp lệ?) then (có)
+  :Ghi job PENDING;
+else (không)
+  :Báo lỗi và dọn tệp tạm;
+  stop
+endif
+:Worker nhận job và chạy FFmpeg;
+if (Nguồn READY?) then (có)
+  :Công khai tập, mùa và phim;
+else (không)
+  :Kiểm tra lỗi hoặc trạng thái hủy trước khi thử lại;
+  stop
+endif
+:Thành viên đã xác minh yêu cầu phát;
+:Đọc tiến độ, phát và gửi giây kèm revision;
+if (Revision còn đúng?) then (có)
+  :Ghi tiến độ và tăng revision;
+  if (Đạt 90%?) then (có)
+    :Đánh dấu hoàn tất, xem lại từ đầu;
+  else (không)
+    :Tiếp tục từ mốc đã lưu;
+  endif
+else (không)
+  :409 và dừng lưu đến khi tải lại;
+endif
+stop
+@enduml

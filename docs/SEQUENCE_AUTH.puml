@@ -1,0 +1,35 @@
+@startuml
+title Xác thực dưới /api/v1/auth
+actor "Người dùng" as U
+participant React
+participant AuthService as API
+database MySQL
+participant DevOutbox as Mail
+U -> React : Đăng ký
+React -> API : POST /register
+API -> MySQL : User với bcrypt và hash token xác minh
+API -> Mail : Ghi thư mã hóa AES-GCM
+API --> React : 202
+U -> React : Mở liên kết từ clipboard local và xác nhận
+React -> API : POST /verify-email
+API -> MySQL : Dùng token một lần, cập nhật verifiedAt
+React -> API : POST /login + Origin
+API -> MySQL : Kiểm tra tài khoản, tạo RefreshSession
+API --> React : JWT trong RAM và cookie HttpOnly
+React -> API : POST /refresh + Origin và cookie
+alt Hợp lệ
+  API -> MySQL : Xoay phiên trong giao dịch
+  API --> React : JWT và cookie mới
+else Dùng lại refresh đã xoay
+  API -> MySQL : Thu hồi họ phiên
+  API --> React : 401
+end
+React -> API : POST /forgot-password
+opt Tài khoản phù hợp và qua thời gian chờ
+  API -> MySQL : Hash token reset
+  API -> Mail : Ghi thư đặt lại
+end
+API --> React : 202 chung
+React -> API : POST /reset-password
+API -> MySQL : Tiêu thụ token, đổi hash, thu hồi phiên
+@enduml

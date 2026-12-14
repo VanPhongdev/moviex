@@ -1,6 +1,6 @@
 # Hợp đồng HTTP MovieX
 
-## Đã triển khai · 01–08
+## Đã triển khai · 01–10
 
 Base local `http://127.0.0.1:3000/api/v1`. Vite chuyển tiếp nguyên đường dẫn.
 OpenAPI sinh từ controller và DTO tại [JSON](http://127.0.0.1:3000/api/docs-json), [Swagger UI](http://127.0.0.1:3000/api/docs). Đây là nguồn đối chiếu khi chạy.
@@ -105,6 +105,8 @@ Ví dụ POST /admin/movies tạo bản nháp hư cấu
 - PATCH phải có trường hợp lệ. 400 cho input sai, asset sai loại hoặc quan hệ không hợp lệ, 401 thiếu xác thực, 403 thiếu quyền, 404 thiếu bản ghi hoặc cha, 409 trùng slug/số, trạng thái xung đột hoặc còn tham chiếu. Chỉ nhận ID asset công khai READY đúng loại, không nhận URL.
 
 ## Media và phát video
+
+Kiểm tra bàn giao bổ sung hai trường hợp lỗi. POST /admin/media?kind=SUBTITLE nhận WebVTT chỉ có số thứ tự cue nhưng thiếu thời gian trả 400 HTTP_400. GET /media/playback/:id/:file với ticket hợp lệ nhưng segment không tồn tại trả 404 HTTP_404. Cả hai chỉ trả lỗi chuẩn kèm requestId. Không thay đổi URL hoặc dữ liệu thành công.
 
 Base /api/v1 trừ đường dẫn bắt đầu /media. Upload dùng multipart/form-data, trường file duy nhất. Xem [giới hạn và cách chạy](MEDIA_LOCAL.md). Các route /admin yêu cầu Bearer ADMIN. Các route /users và /episodes yêu cầu Bearer của tài khoản đã xác minh.
 

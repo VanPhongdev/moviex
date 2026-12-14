@@ -19,6 +19,7 @@
 | Ảnh đại diện tải lên | Không | Của mình | Của mình |
 | Artwork và trailer đã liên kết công khai | Có | Có | Có |
 | Preview video nháp | 401 | 403 | Có, preview=true |
+| GET /admin/media/:id/preview | 401 | 403 | Ảnh nội dung READY, không gồm avatar |
 | Khóa, đổi role, thu hồi phiên người khác | Không | Không | Có, giữ Admin hoạt động cuối |
 | Moderation, xử lý report, gửi thông báo | Không | Không | Có audit |
 | Dashboard, settings, audit | Không | Không | Có, loại secret |

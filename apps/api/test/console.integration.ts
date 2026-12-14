@@ -254,6 +254,9 @@ test('Admin console through Chrome, Nest, MySQL and FFmpeg', async () => {
     await input('description').fill('Lịch chiếu')
     await save()
     await line('Lịch chiếu').waitFor()
+    await user.goto('/')
+    await user.locator('.hero h1', { hasText: title }).waitFor()
+    await user.locator('.hero p', { hasText: 'Lịch chiếu' }).waitFor()
     await db.comment.create({ data: { movieId, userId: member, body: title } })
     await db.movieReport.create({
       data: { movieId, reporterId: member, type: 'METADATA', description: title },

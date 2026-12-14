@@ -1,0 +1,32 @@
+@startuml
+title Xuất bản dưới /api/v1/admin
+actor Admin
+participant Nest
+database MySQL
+participant MediaWorker as Worker
+participant FFmpeg
+Admin -> Nest : POST /movies
+Nest -> MySQL : Bản nháp, quan hệ và audit
+opt TV_SERIES
+  Admin -> Nest : POST /seasons và POST /episodes
+  Nest -> MySQL : Gắn đúng cha
+end
+Admin -> Nest : POST /media?kind=VIDEO&episodeId=...
+Nest -> MySQL : MediaAsset và TranscodeJob theo checksum
+Nest --> Admin : 201 và mã job
+Worker -> MySQL : Nhận PENDING sang PROCESSING
+Worker -> FFmpeg : FFprobe, MP4 và các mức HLS
+FFmpeg --> Worker : Kết quả xử lý
+Worker -> MySQL : Ghi nguồn READY hoặc trạng thái lỗi
+Admin -> Nest : GET /episodes/{id}/sources
+alt Đủ nguồn
+  Admin -> Nest : POST /episodes/{id}/publish
+  opt TV_SERIES
+    Admin -> Nest : POST /seasons/{id}/publish
+  end
+  Admin -> Nest : POST /movies/{id}/publish
+  Nest -> MySQL : Trạng thái, audit và thông báo theo sở thích
+else Lỗi hoặc hủy
+  Admin -> Nest : POST /jobs/{id}/retry
+end
+@enduml
