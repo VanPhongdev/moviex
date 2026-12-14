@@ -1,0 +1,26 @@
+@startuml
+left to right direction
+actor "Khách" as Guest
+actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
+Admin --|> Member
+rectangle MovieX {
+  usecase "Tìm, lọc, xem chi tiết và trailer" as browse
+  usecase "Đăng ký, xác minh, đăng nhập\nvà khôi phục mật khẩu" as auth
+  usecase "Xem phim, phụ đề và tiếp tục xem" as play
+  usecase "Quản lý hồ sơ, phiên, thông báo,\ndanh sách và lịch sử" as profile
+  usecase "Chấm điểm, bình luận, báo cáo" as feedback
+  usecase "Quản lý danh mục, nguồn,\nchuyển mã và xuất bản" as publish
+  usecase "Kiểm duyệt, quản lý tài khoản,\nlịch gửi và cài đặt" as manage
+  usecase "Đọc thống kê và nhật ký" as stats
+}
+Guest --> browse
+Guest --> auth
+Member --> browse
+Member --> play
+Member --> profile
+Member --> feedback
+Admin --> manage
+Admin --> publish
+Admin --> stats
+@enduml

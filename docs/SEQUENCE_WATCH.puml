@@ -1,0 +1,26 @@
+@startuml
+title Xem và đồng bộ tiến độ
+participant Player
+participant Nest
+database MySQL
+participant LocalStorage as Disk
+Player -> Nest : POST /api/v1/episodes/{id}/playback
+Nest -> MySQL : Phiên, quyền, trạng thái và nguồn
+Nest -> Disk : Kiểm tra MP4 và master
+Nest --> Player : Cookie moviex_play và URL cùng origin
+Player -> Nest : GET /api/v1/users/me/history/{id}
+Nest --> Player : resumeSeconds, revision
+loop Mỗi yêu cầu media
+  Player -> Nest : GET /media/playback/{id}/{file}
+  Nest -> MySQL : Kiểm tra lại phiên, tập và asset
+  Nest -> Disk : Đọc đúng tệp theo ticket
+  Nest --> Player : MP4 Range, playlist, segment hoặc VTT
+end
+Player -> Nest : POST /media/playback/{id}/view khi đủ thời gian
+Nest -> MySQL : Chống trùng theo phiên gốc, tập và cửa sổ
+loop Mỗi 15 giây khi phát hoặc khi tạm dừng, tua, kết thúc, rời trang
+  Player -> Nest : PUT /api/v1/users/me/history/{id}
+  Nest -> MySQL : Kiểm tra revision và thời lượng
+  Nest --> Player : Revision mới hoặc 409
+end
+@enduml

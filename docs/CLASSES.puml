@@ -1,0 +1,55 @@
+@startuml
+title MovieX · Các lớp dịch vụ chính và mô hình liên quan
+hide empty members
+class AccessGuard
+class AccessStrategy
+class AuthService
+class DevOutbox
+class PrismaService
+class CatalogStore
+class AdminStore
+class MovieAdmin
+class PublicMovies
+class Assets
+class MediaWorker
+class Playback
+class Delivery
+class Dashboard
+class LocalStorage
+interface Storage
+AccessGuard --> PrismaService
+AccessStrategy --> PrismaService
+AuthService --> DevOutbox
+AuthService --> PrismaService
+MovieAdmin --> CatalogStore
+PublicMovies --> CatalogStore
+Assets --> CatalogStore
+CatalogStore --> PrismaService
+MediaWorker --> PrismaService
+Playback --> PrismaService
+LocalStorage ..|> Storage
+Assets ..> LocalStorage
+MediaWorker ..> LocalStorage
+Playback ..> LocalStorage
+Delivery --> AdminStore
+Dashboard --> AdminStore
+AdminStore --> PrismaService
+class Movie
+class Season
+class Episode
+class TranscodeJob
+class VideoSource
+class MediaAsset
+class WatchHistory
+class User
+Movie "1" -- "*" Season
+Season "1" -- "*" Episode
+Episode "1" -- "*" WatchHistory
+User "1" -- "*" WatchHistory
+Episode "1" -- "*" TranscodeJob
+Episode "1" -- "*" VideoSource
+VideoSource "*" -- "1" MediaAsset
+TranscodeJob "*" -- "1" MediaAsset : input
+PrismaService ..> Movie
+PrismaService ..> User
+@enduml

@@ -1,3 +1,13 @@
+# Quyết định kiến trúc · 10
+
+- Giữ nguyên lockfile và ba migration. Dùng moviex_test để hồi quy và một tiến trình MySQL riêng với thư mục dữ liệu trống để xác minh cài mới. Không reset dữ liệu đang có. Web dùng main.tsx và ui.tsx cho điều hướng và thành phần chung, features cho Guest/User, admin cho quản trị, services cho client và phiên.
+- E2E Viewer dùng đúng thuật toán ghi và đọc DevOutbox, chỉ đổi thư mục đến một đường dẫn ngẫu nhiên dưới storage. Dọn thư và fixture theo ID. Kiểm thử Auth cấp API vẫn thu thư vào bộ nhớ để kiểm tra các trường hợp hết hạn và gửi lại.
+- Test HTTP đọc metadata controller thật để so với nhóm public, ADMIN và Origin. Luồng file playback dùng cookie riêng và kiểm tra phiên từng request. Kiểm tra metadata bổ sung cho kiểm thử hành vi qua HTTP.
+- Đóng ứng dụng Nest nếu listen thất bại để giải phóng pool và timer. Từ chối cue VTT thiếu mốc thời gian trước khi phân tích. Trình phát dùng cờ tiếp tục một lần khi vào tập kế tiếp để đổi nguồn lúc đang dừng không tự phát lại.
+
+- Sự kiện phát hành đọc người nhận theo ID tăng dần, tối đa 500 mỗi lần. Ghi tối đa 500 liên kết UserNotification mỗi câu lệnh trong cùng giao dịch. Giữ khóa chống trùng. Giao dịch vẫn phụ thuộc tổng số người nhận.
+- Trang chủ ưu tiên banner đang hiệu lực theo thứ tự API, bổ sung phim nổi bật chưa nằm trong banner tới 6 vị trí. Banner mẫu dùng tóm tắt phim. Cờ featured không còn là điều kiện hiển thị banner.
+
 # Quyết định kiến trúc · 09
 
 - Layout quản trị và Recharts 3.11.3 tải riêng theo route. Đã đối chiếu peerDependencies với React 19.3.1 và pin react-is cùng phiên bản React. Biểu đồ điền 0 cho kỳ trống theo contract UTC. Danh sách phân quyền và kiểm duyệt lọc trên server. API danh mục Admin chỉ nhận page và limit nên UI local đọc từng trang để lọc và chọn quan hệ. Chi phí bộ nhớ tăng theo kích thước danh mục.

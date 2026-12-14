@@ -1,3 +1,20 @@
+# 10 · Kiểm thử và bàn giao local
+
+14/12/2026 · Nhánh `chore/local-handover` từ main `a2e8622`. **71 ca riêng biệt đạt qua các lượt chạy. Còn BLOCKED S5.6**. Xem [kết quả, phiên bản, lỗi và giới hạn](TEST_REPORT.md) và [đối chiếu từng nhóm SPEC](REQUIREMENTS_TRACEABILITY.md).
+
+| Tiêu chí | Trạng thái | Bằng chứng |
+|---|---|---|
+| Cài sạch và chạy local | PASS | npm.cmd ci --no-audit --no-fund, db:generate qua postinstall, 3 migration trên MySQL trống, diff không lệch, seed hai lần giữ hash và số lượng. Vite 5173, Nest 3000, health, ready, Swagger và JSON đều trả 200. |
+| Build và hồi quy | PASS | npm run lint, npm run typecheck, npm run build, npm test 32/32, npm run test:db 28/28 trước ca mới, npm run test:media 8/8, npm run test:viewer và npm run test:admin -w apps/api mỗi bộ 1/1. Chạy lại activity và hai E2E 9/9 gồm ca mới 501 người nhận. |
+| Quyền, bảo mật và dữ liệu | PASS | npm audit báo 0 tại thời điểm chạy. So metadata 161 handler, thử quyền, cạnh tranh, giới hạn, tệp lỗi, phục hồi và cổng bận. Kiểm tra Git và lockfile. Không thay migration hoặc dữ liệu dev. |
+| Web, media và quản trị | PASS | Chrome trên Windows, MP4, HLS.js, phụ đề, tiếp tục ở phiên thứ hai, kiểm duyệt và xuất bản. Rà ảnh 390/768/1440 px. |
+| Safari native HLS và PiP tương tác | BLOCKED | Cần Safari và trình duyệt có cửa sổ PiP thực để thử điều khiển phát, tua và quay lại. |
+| Tài liệu, sơ đồ và truy vết | PASS | README, SRS, ma trận quyền, hướng dẫn User/Admin, API, quyết định, báo cáo, đối chiếu SPEC và 8 nguồn PlantUML. Kiểm tra đường dẫn nội bộ và cặp thẻ sơ đồ, chưa render. |
+
+Tệp chính sửa ở apps/api/src/main.ts, modules/media/assets.ts, modules/activity/events.ts, apps/api/test và apps/web/src/features/catalog.tsx, player.tsx. Dùng [README](../README.md) để cấu hình MySQL local, env, tài khoản Admin, FFmpeg và dữ liệu mẫu. SMTP ngoài không áp dụng, DevOutbox đã thử trên đĩa. Chủ repo kiểm tra phần thiết bị còn thiếu và xem lại nhánh trước khi merge thủ công.
+
+---
+
 # 09 · Giao diện quản trị MovieX
 
 14/12/2026 · Nhánh `feature/admin-dashboard` từ main `b21d631`. **PASS trên môi trường local đã kiểm tra**. Giai đoạn 08 đã merge. Chỉ dùng MySQL moviex_test cho kiểm thử và clip mẫu FFmpeg. Không đổi schema, migration, biến bí mật hoặc dữ liệu dev.
