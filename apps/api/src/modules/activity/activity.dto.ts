@@ -6,7 +6,7 @@ import { IsEnum, IsIn, IsInt, IsString, Length, Matches, Max, Min, ValidateIf } 
 import { Kind, ReportType } from '../../generated/prisma/client.js'
 import { HttpErrorDto } from '../auth/auth.dto.js'
 import { Roles } from '../auth/policy.js'
-import { Search } from '../catalog/catalog.dto.js'
+import { Page, Search } from '../catalog/catalog.dto.js'
 
 export const member = () => applyDecorators(Roles('USER', 'ADMIN'), ApiBearerAuth(), ApiTags('activity'),
   ...[400, 401, 403, 404, 409, 429].map(status => ApiResponse({ status, type: HttpErrorDto })))
@@ -48,6 +48,10 @@ export class HistoryQuery extends Search {
 }
 export class Score {
   @ApiProperty({ minimum: 1, maximum: 10 }) @IsInt() @Min(1) @Max(10) score!: number
+}
+export class OwnComments extends Page {
+  @ApiPropertyOptional({ description: 'Các ID bình luận đang hiển thị, tối đa 100' })
+  @optional() @Matches(/^[a-zA-Z0-9_-]{1,36}(,[a-zA-Z0-9_-]{1,36}){0,99}$/) ids?: string
 }
 export class EditComment {
   @plain() body!: string

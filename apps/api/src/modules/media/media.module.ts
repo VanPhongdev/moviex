@@ -179,7 +179,7 @@ class AccountMedia {
   @ApiQuery({ name: 'preview', required: false, enum: ['true', 'false'] })
   @ApiOperation({ summary: 'Cấp mới hoặc gia hạn cookie HttpOnly 900 giây và trả URL cùng origin' })
   @ApiResponse({ status: 200, schema: { type: 'object', properties: {
-    episodeId: { type: 'string' }, expiresIn: { type: 'integer', example: 900 },
+    episodeId: { type: 'string' }, movieSlug: { type: 'string' }, expiresIn: { type: 'integer', example: 900 },
     durationSeconds: { type: 'integer' },
     sources: { type: 'array', items: { type: 'object', properties: {
       url: { type: 'string' }, type: { type: 'string', enum: ['MP4', 'HLS_MASTER', 'HLS_VARIANT'] },

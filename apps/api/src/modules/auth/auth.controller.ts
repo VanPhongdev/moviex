@@ -96,4 +96,15 @@ export class AuthController {
     await this.auth.changePassword(user.id, input)
     res.clearCookie(cookie, cookieOptions)
   }
+
+  @Public() @Post('bootstrap') @issue() @ApiCookieAuth('refresh')
+  @ApiResponse({ status: 204, description: 'Chưa có phiên hoạt động' })
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  async bootstrap(@Req() req: Request, @Res() res: Response) {
+    try { res.status(200).json(await this.refresh(req, res)) }
+    catch (error) {
+      if (!(error instanceof UnauthorizedException)) throw error
+      res.status(204).end()
+    }
+  }
 }

@@ -5,7 +5,7 @@ import { pageOf, paging, required, visible } from '../catalog/store.js'
 import { Current, Public, Viewing, type Principal } from '../auth/policy.js'
 import { Page } from '../catalog/catalog.dto.js'
 import { Paginated } from '../catalog/http.js'
-import { EditComment, limit, member, NewComment, RatingDto, Report, Score } from './activity.dto.js'
+import { OwnComments, EditComment, limit, member, NewComment, RatingDto, Report, Score } from './activity.dto.js'
 import { ActivityStore, published } from './activity.store.js'
 import { reply } from './events.js'
 
@@ -94,9 +94,9 @@ export class FeedbackController {
   }
 
   @Get('users/me/comments') @Paginated('Bình luận của tôi đang hiển thị')
-  mine(@Current() user: Principal, @Query() page: Page) {
+  mine(@Current() user: Principal, @Query() page: OwnComments) {
     return this.store.read(async tx => {
-      const where = { userId: user.id, ...readable }
+      const where = { userId: user.id, ...readable, id: page.ids ? { in: page.ids.split(',') } : undefined }
       const items = await tx.comment.findMany({ where, ...paging(page), select: commentFields,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] })
       return pageOf(items, await tx.comment.count({ where }), page)
