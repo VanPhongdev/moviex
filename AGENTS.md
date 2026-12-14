@@ -36,3 +36,10 @@
 - Cập nhật README theo chức năng đã hoàn thành thực tế.
 - Không commit .env, mật khẩu, token, node_modules
   hoặc dữ liệu nhạy cảm.
+
+  ## Quản lý tài nguyên hình ảnh
+
+- Giữ nguyên ảnh gốc tại docs/assets/moviex-banner.png.
+- Không tự ý xóa hoặc thay thế hình ảnh đã có.
+- Tái sử dụng tài nguyên hình ảnh có sẵn trong dự án
+  khi phù hợp với giao diện.
