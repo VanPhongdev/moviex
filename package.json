@@ -10,6 +10,8 @@
     "npm": ">=10"
   },
   "scripts": {
+    "media:sample": "npm run media:sample -w apps/api",
+    "test:media": "npm run test:media -w apps/api",
     "auth:keys": "npm run auth:keys -w apps/api",
     "mail:copy": "npm run mail:copy -w apps/api --",
     "dev": "concurrently -k -n api,web \"npm run dev:api\" \"npm run dev:web\"",
