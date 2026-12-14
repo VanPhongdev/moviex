@@ -63,6 +63,8 @@ export function MailAction({ action }: { action: Action }) {
             : !token ? 'Liên kết không hợp lệ hoặc đã hết hạn. Hãy mở lại thư mới nhất hoặc yêu cầu liên kết mới.'
             : reset ? 'Dùng ít nhất 12 ký tự và tối đa 72 byte UTF-8.' : 'Nhấn xác nhận để kích hoạt tài khoản MovieX.'}
         </div>
+        {!token && <a className="btn mt-6" href={done ? '/login' : reset ? '/forgot-password' : '/resend-verification'}>
+          {done ? 'Đăng nhập' : 'Yêu cầu liên kết mới'}</a>}
         {token && <form onSubmit={submit} className="mt-6 space-y-4">
           {reset && ['newPassword', 'confirm'].map(name => (
             <label key={name} className="block text-sm">
