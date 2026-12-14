@@ -3,9 +3,15 @@ import { createApp } from '../src/app.js'
 import { validateEnv } from '../src/config/env.js'
 
 let app: Awaited<ReturnType<typeof createApp>>
+test('readiness returns a safe 503 while MySQL is offline', async () => {
+  const result = await request(app.getHttpServer()).get('/api/v1/health/ready').expect(503)
+  expect(result.body).toEqual({
+    code: 'HTTP_503', message: 'Lỗi máy chủ', requestId: result.headers['x-request-id'],
+  })
+}, 15000)
 beforeAll(async () => {
   app = await createApp()
-})
+}, 15000)
 afterAll(async () => app.close())
 
 test('basic health, request ID and CORS', async () => {

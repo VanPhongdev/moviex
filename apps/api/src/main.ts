@@ -3,6 +3,7 @@ import { createApp } from './app.js'
 
 async function bootstrap() {
   const app = await createApp()
+  app.enableShutdownHooks()
   await app.listen(app.get(ConfigService).getOrThrow<number>('PORT'), '127.0.0.1')
 }
 
