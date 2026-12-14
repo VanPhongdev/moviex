@@ -6,6 +6,7 @@ import request from 'supertest'
 import bcrypt from 'bcrypt'
 import { config } from 'dotenv'
 import { createClient } from '../src/database/client.js'
+import { release } from '../src/modules/activity/events.js'
 
 process.env.NODE_ENV = 'test'
 config({ path: '.env.test', quiet: true })
@@ -210,6 +211,27 @@ test('plain text, same-film replies, ownership, moderation visibility, reports a
   await patch(path, a, { body: 'abc' }).expect(404)
   await remove(path).expect(204)
   assert.equal((await get(me + '/comments')).body.total, 0)
+})
+
+test('release pagination delivers exactly once across the 500 recipient boundary', async () => {
+  const rollback = new Error('rollback test fixtures')
+  const passwordHash = await bcrypt.hash(randomUUID(), 10)
+  const ids = Array.from({ length: 501 }, () => randomUUID())
+  await assert.rejects(db.$transaction(async tx => {
+    await tx.movie.update({ where: { id: draft }, data: { publishState: 'PUBLISHED', publishedAt: new Date() } })
+    await tx.user.createMany({ data: ids.map(id => ({
+      id, email: id + '@example.invalid', passwordHash, verifiedAt: new Date(), displayName: 'Fixture',
+    })) })
+    await tx.bookmark.createMany({ data: ids.map(userId => ({ userId, movieId: draft })) })
+    await release(tx, draft)
+    await release(tx, draft)
+    const notice = await tx.notification.findUniqueOrThrow({ where: { idempotencyKey: 'movie:' + draft } })
+    assert.equal(await tx.userNotification.count({ where: {
+      notificationId: notice.id, userId: { in: ids }, state: 'DELIVERED',
+    } }), 501)
+    throw rollback
+  }, { timeout: 30000 }), error => error === rollback)
+  assert.equal(await db.user.count({ where: { id: { in: ids } } }), 0)
 })
 
 test('comment creation throttles each authenticated owner', async () => {

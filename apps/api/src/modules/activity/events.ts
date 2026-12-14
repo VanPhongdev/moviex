@@ -11,12 +11,14 @@ async function deliver(tx: Tx, movieId: string, events: Event[], target?: string
   const sent = new Set(existing.map(row => row.idempotencyKey))
   const fresh = events.filter(event => !sent.has(event.key))
   if (!fresh.length) return
-  const recipients = await tx.user.findMany({ where: {
+  const recipients = (after?: string) => tx.user.findMany({ where: {
+    ...(after ? { id: { gt: after } } : {}),
     state: 'ACTIVE', verifiedAt: { not: null }, lockedAt: null, deletedAt: null,
     ...(target ? { id: target } : { bookmarks: { some: { movieId } } }),
     OR: [{ preferences: null }, { preferences: target ? { replies: true } : { releases: true } }],
-  }, select: { id: true } })
-  if (!recipients.length) return
+  }, select: { id: true }, orderBy: { id: 'asc' }, take: 500 })
+  let page = await recipients()
+  if (!page.length) return
   const now = new Date()
   const notices = fresh.map(event => ({
     id: randomUUID(), movieId, idempotencyKey: event.key, body: event.body, sentAt: now, state: 'SENT' as const,
@@ -24,12 +26,16 @@ async function deliver(tx: Tx, movieId: string, events: Event[], target?: string
       : { type: 'RELEASE', audience: 'BOOKMARKS', title: 'Phim yêu thích' } as const),
   }))
   await tx.notification.createMany({ data: notices })
-  for (const notice of notices) {
-    for (let i = 0; i < recipients.length; i += 500) {
-      await tx.userNotification.createMany({ data: recipients.slice(i, i + 500).map(({ id }) => ({
-        userId: id, notificationId: notice.id, deliveredAt: now, state: 'DELIVERED',
-      })) })
+  while (page.length) {
+    const batch = Math.floor(500 / page.length)
+    for (let i = 0; i < notices.length; i += batch) {
+      const data = notices.slice(i, i + batch).flatMap(notice => page.map(({ id }) => ({
+        userId: id, notificationId: notice.id, deliveredAt: now, state: 'DELIVERED' as const,
+      })))
+      await tx.userNotification.createMany({ data })
     }
+    if (page.length < 500 || target) break
+    page = await recipients(page[page.length - 1].id)
   }
 }
 
