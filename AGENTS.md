@@ -11,3 +11,28 @@
 - Không tự ý xóa database, chạy reset migration dữ liệu dev, hoặc thực hiện thao tác không thể phục hồi. Chỉ chạy clear/reset trên database test được xác định rõ, có bảo vệ DATABASE_URL.
 - Giữ UI tiếng Việt, hình ảnh có quyền, responsive, dễ tiếp cận; không copy chính xác giao diện Netflix/Disney+. Không bỏ yêu cầu trong SPEC mà không báo người dùng.
 - Kết thúc giai đoạn bằng báo cáo ngắn tiếng Việt: đã làm, tệp thay đổi, lệnh chạy, test và kết quả, blocker/giới hạn, những việc cần người dùng làm/thông tin cần chuẩn bị; dừng trước giai đoạn tiếp.
+
+## Git Workflow
+
+- Tuyệt đối không phát triển hoặc chỉnh sửa mã nguồn
+  trực tiếp trên nhánh main.
+- Trước khi bắt đầu mỗi giai đoạn, kiểm tra nhánh hiện tại
+  và trạng thái Git bằng git status.
+- Không ghi đè hoặc xóa các thay đổi chưa commit của người dùng.
+- Cập nhật nhánh main từ remote bằng fast-forward nếu có thể.
+- Tạo nhánh feature riêng từ phiên bản main mới nhất
+  trước khi thực hiện giai đoạn.
+- Commit theo chuẩn Conventional Commits.
+- Chỉ push lên nhánh đang phát triển.
+- Phải hoàn thành build, lint, typecheck và testing
+  trước khi đề xuất merge.
+- Tạo Pull Request từ nhánh feature vào main.
+- Không tự động merge Pull Request khi chưa được
+  người dùng xác nhận.
+- Không force push, reset --hard hoặc xóa nhánh
+  khi chưa được người dùng cho phép.
+- Chỉ bắt đầu giai đoạn tiếp theo sau khi nhánh
+  của giai đoạn trước đã được merge vào main.
+- Cập nhật README theo chức năng đã hoàn thành thực tế.
+- Không commit .env, mật khẩu, token, node_modules
+  hoặc dữ liệu nhạy cảm.
