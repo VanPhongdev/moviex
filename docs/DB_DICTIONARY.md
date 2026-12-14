@@ -389,6 +389,8 @@ CHECK trong migration yêu cầu điểm 1–10, IMDb 0–10, thời lượng d�
 | inputId | String | @db.VarChar(36) |
 | state | MediaState | @default(PENDING) |
 | attempts | Int | @default(0) |
+| progress | Int | @default(0) @db.UnsignedTinyInt |
+| probe | Json? |  |
 | startedAt | DateTime? |  |
 | finishedAt | DateTime? |  |
 | errorCode | String? |  |

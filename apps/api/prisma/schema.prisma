@@ -454,6 +454,8 @@ model TranscodeJob {
   input          MediaAsset @relation("TranscodeJob_input", fields: [inputId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   state          MediaState @default(PENDING)
   attempts       Int        @default(0)
+  progress       Int        @default(0) @db.UnsignedTinyInt
+  probe          Json?
   startedAt      DateTime?
   finishedAt     DateTime?
   errorCode      String?
