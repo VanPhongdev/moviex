@@ -1,6 +1,6 @@
 # Ma trận quyền
 
-Đã triển khai health, tài khoản, hồ sơ, avatar mẫu, tùy chọn, phiên, danh mục công khai và API quản trị nội dung. Upload, phát phim, tương tác và quản trị tài khoản thuộc bước sau. Admin kế thừa quyền User, vẫn chịu điều kiện xác minh và sở hữu.
+Đã triển khai health, tài khoản, hồ sơ, tùy chọn, phiên, danh mục, quản trị nội dung và media. Tương tác và quản trị tài khoản thuộc bước sau. Admin kế thừa quyền User, vẫn chịu điều kiện xác minh và sở hữu.
 
 | Thao tác | Guest | User | Admin |
 |---|---|---|---|
@@ -12,7 +12,10 @@
 | Hồ sơ, phiên, lịch sử, bookmark, thông báo | Không | Của mình | Của mình |
 | Rating, bình luận, reply, report | Không | Tạo và sửa nội dung của mình theo contract | Như User |
 | Preview nháp, CRUD catalog, banner, credit, sắp tập, publish, restore | 401 | 403 | Có |
-| Upload media (dự kiến) | Không | Không | Có |
+| Upload nội dung, quản lý job và phụ đề | 401 | 403 | Có |
+| Ảnh đại diện tải lên | Không | Của mình | Của mình |
+| Artwork và trailer đã liên kết công khai | Có | Có | Có |
+| Preview video nháp | 401 | 403 | Có, preview=true |
 | Khóa, đổi role, thu hồi phiên người khác | Không | Không | Có, giữ Admin hoạt động cuối |
 | Moderation, xử lý report, gửi thông báo | Không | Không | Có audit |
 | Dashboard, settings, audit | Không | Không | Có, loại secret |

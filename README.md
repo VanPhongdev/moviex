@@ -16,7 +16,7 @@
 
 ## 🎬 Giới thiệu
 
-**MovieX** có API tài khoản, hồ sơ, phiên, phân quyền, danh mục phim và quản trị nội dung trên NestJS, Prisma và MySQL. Web React hiển thị trạng thái HTTP và xử lý liên kết xác minh, đặt lại mật khẩu. Giao diện danh mục, đăng nhập đầy đủ và phát phim chưa triển khai.
+**MovieX** có API tài khoản, danh mục, quản trị nội dung, xử lý media và phát MP4/HLS có phân quyền trên NestJS, Prisma và MySQL. Web React hiển thị trạng thái HTTP và xử lý liên kết xác minh, đặt lại mật khẩu. Giao diện danh mục, đăng nhập đầy đủ và trình phát React chưa triển khai.
 
 ## Chạy local
 
@@ -138,9 +138,24 @@ $page = Invoke-RestMethod 'http://127.0.0.1:3000/api/v1/movies?sort=latest&limit
 $page.items | Select-Object title, slug, availability, playable
 ```
 
-Trong [Swagger](http://127.0.0.1:3000/api/docs), dùng access token của Admin local qua Authorize để thử các route `/admin`. Tạo phim sẽ lưu nháp. Dùng preview theo ID trước khi publish, sau đó đọc chi tiết công khai theo slug. Xem [hợp đồng và ví dụ JSON](docs/API_CONTRACT.md#danh-mục-phim). Metadata đã xuất bản vẫn trả `PENDING` và `playable=false`. Không cần FFmpeg, tệp media hay biến môi trường mới.
+Trong [Swagger](http://127.0.0.1:3000/api/docs), dùng access token của Admin local qua Authorize để thử các route `/admin`. Tạo phim sẽ lưu nháp. Dùng preview theo ID trước khi publish, sau đó đọc chi tiết công khai theo slug. Xem [hợp đồng và ví dụ JSON](docs/API_CONTRACT.md#danh-mục-phim). Metadata thiếu tập công khai có nguồn hợp lệ trả `PENDING` và `playable=false`.
 
 `npm run test:db` bao gồm kiểm thử catalog bằng Supertest trên moviex_test. Bộ test tạo và dọn dữ liệu riêng, kiểm tra quyền, giao dịch, lịch banner, hoán đổi tập, tìm kiếm và xếp hạng.
+
+## Tạo và thử video local
+
+Sau khi cấu hình database dev/test và khóa local, chuẩn bị FFmpeg và FFprobe trong PATH, storage/tools hoặc qua FFMPEG_PATH và FFPROBE_PATH. Xem [hướng dẫn media](docs/MEDIA_LOCAL.md) và [API phát video](docs/API_CONTRACT.md#media-và-phát-video). Lệnh từ root cho Windows PowerShell, Linux và macOS
+
+```sh
+npm ci
+npm run db:migrate
+npm run db:seed
+npm run media:sample
+npm run test:media
+npm run dev
+```
+
+Hai tập mẫu `demo-movie-0-episode-0` và `demo-movie-1-episode-1` dùng clip FFmpeg tự tạo. Gọi POST /api/v1/episodes/:id/playback bằng Bearer qua cùng host với web rồi dùng cookie HttpOnly để tải video. Không lưu token trong URL. Bộ test riêng dùng MySQL test và Chrome headless (CHROME_PATH nếu cần). Tệp media và công cụ portable nằm trong storage, không đi cùng Git.
 
 ## Thay đổi schema
 
