@@ -14,28 +14,61 @@
 
 ## Git Workflow
 
-- Tuyệt đối không phát triển hoặc chỉnh sửa mã nguồn
-  trực tiếp trên nhánh main.
-- Trước khi bắt đầu mỗi giai đoạn, kiểm tra nhánh hiện tại
-  và trạng thái Git bằng git status.
-- Không ghi đè hoặc xóa các thay đổi chưa commit của người dùng.
-- Cập nhật nhánh main từ remote bằng fast-forward nếu có thể.
-- Tạo nhánh feature riêng từ phiên bản main mới nhất
-  trước khi thực hiện giai đoạn.
-- Commit theo chuẩn Conventional Commits.
-- Chỉ push lên nhánh đang phát triển.
-- Phải hoàn thành build, lint, typecheck và testing
-  trước khi đề xuất merge.
-- Tạo Pull Request từ nhánh feature vào main.
-- Không tự động merge Pull Request khi chưa được
-  người dùng xác nhận.
-- Không force push, reset --hard hoặc xóa nhánh
-  khi chưa được người dùng cho phép.
-- Chỉ bắt đầu giai đoạn tiếp theo sau khi nhánh
-  của giai đoạn trước đã được merge vào main.
-- Cập nhật README theo chức năng đã hoàn thành thực tế.
-- Không commit .env, mật khẩu, token, node_modules
-  hoặc dữ liệu nhạy cảm.
+### Branch Naming
+
+- Không viết hoặc chỉnh sửa mã nguồn trực tiếp trên nhánh main.
+- Kiểm tra trạng thái repository trước khi bắt đầu công việc.
+- Tạo nhánh mới từ phiên bản main mới nhất.
+- Đặt tên nhánh ngắn gọn, sử dụng chữ thường và dấu gạch ngang.
+- Tên nhánh phải phản ánh chức năng hoặc nội dung đang thực hiện.
+- Sử dụng tiền tố feature/, fix/, refactor/, docs/ hoặc chore/.
+- Không sử dụng tiền tố codex/, ai/, agent/, phase/ hoặc đánh số giai đoạn trong tên nhánh.
+- Không xóa hoặc ghi đè những thay đổi chưa commit của người dùng.
+
+### Commit Convention
+
+- Sử dụng Conventional Commits.
+- Nội dung commit viết bằng tiếng Anh, ngắn gọn, tự nhiên và phản ánh đúng thay đổi thực tế.
+- Chia commit theo từng nhóm chức năng hợp lý.
+- Không sử dụng nội dung chung chung như "update code", "done" hoặc "complete task".
+- Không đưa tên công cụ AI, tên prompt hoặc số thứ tự giai đoạn vào commit message.
+- Không thay đổi thông tin tác giả đã được cấu hình trong Git.
+
+### Development Workflow
+
+- Đọc và hiểu mã nguồn hiện tại trước khi thực hiện thay đổi.
+- Tuân thủ cấu trúc và quy ước của dự án.
+- Chỉ thay đổi những nội dung liên quan đến yêu cầu.
+- Viết mã nguồn rõ ràng, dễ đọc và dễ bảo trì.
+- Không thêm comment giải thích những đoạn code hiển nhiên.
+- Không sử dụng dữ liệu giả để che giấu chức năng chưa hoàn thành.
+- Thực hiện đầy đủ build, lint, typecheck và testing phù hợp.
+- Cập nhật README và tài liệu dựa trên những chức năng đã thực sự hoàn thành.
+- Không commit file .env, mật khẩu, token hoặc node_modules.
+
+### Completion
+
+- Sau khi hoàn thành công việc, kiểm tra toàn bộ thay đổi.
+- Commit mã nguồn vào nhánh đang phát triển.
+- Push nhánh hiện tại lên remote nếu đã được cấu hình và có quyền truy cập.
+- Không tạo Pull Request.
+- Không tự merge vào main.
+- Không force push hoặc tự ý xóa nhánh.
+- Dừng lại sau khi hoàn thành và báo cáo kết quả để chủ repository kiểm tra và merge thủ công.
+
+### Completion Report
+
+Báo cáo kết quả bằng tiếng Việt, ngắn gọn và tập trung vào:
+
+- Tên nhánh.
+- Những thay đổi đã thực hiện.
+- Kết quả kiểm thử.
+- Các commit đã tạo.
+- Trạng thái push.
+- Những vấn đề còn tồn tại.
+- Công việc cần thực hiện tiếp theo.
+
+Không sử dụng văn phong quảng cáo, lời tự khen, nội dung dài dòng hoặc khẳng định chức năng đã hoạt động khi chưa kiểm thử.
 
   ## Quản lý tài nguyên hình ảnh
 
