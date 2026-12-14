@@ -16,7 +16,17 @@
     "build": "npm run build --workspaces",
     "lint": "eslint apps",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test --workspaces"
+    "test": "npm test --workspaces",
+    "db:generate": "npm run db:generate -w apps/api",
+    "db:validate": "npm run db:validate -w apps/api",
+    "db:migrate": "npm run db:migrate -w apps/api",
+    "db:status": "npm run db:status -w apps/api",
+    "db:drift": "npm run db:drift -w apps/api",
+    "db:seed": "npm run db:seed -w apps/api",
+    "db:docs": "npm run db:docs -w apps/api",
+    "db:test:migrate": "npm run db:test:migrate -w apps/api",
+    "test:db": "npm run test:db -w apps/api",
+    "postinstall": "npm run db:generate"
   },
   "devDependencies": {
     "concurrently": "9.2.5",

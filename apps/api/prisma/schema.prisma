@@ -1,4 +1,669 @@
-// Prisma 7. Kết nối, model và migration thuộc giai đoạn 02.
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
 datasource db {
   provider = "mysql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AccountState {
+  ACTIVE
+  LOCKED
+  DEACTIVATED
+}
+
+enum Kind {
+  MOVIE
+  TV_SERIES
+}
+
+enum ReleaseStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+}
+
+enum PublishState {
+  DRAFT
+  PUBLISHED
+}
+
+enum CreditRole {
+  ACTOR
+  DIRECTOR
+  WRITER
+  PRODUCER
+  CREW
+}
+
+enum AssetKind {
+  AVATAR
+  POSTER
+  BACKDROP
+  PORTRAIT
+  TRAILER
+  VIDEO
+  SUBTITLE
+  THUMBNAIL
+  BANNER
+  LOGO
+  FAVICON
+}
+
+enum MediaState {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  CANCELLED
+}
+
+enum SourceType {
+  MP4
+  HLS_MASTER
+  HLS_VARIANT
+}
+
+enum ReportState {
+  PENDING
+  PROCESSING
+  RESOLVED
+  REJECTED
+}
+
+enum ReportType {
+  PLAYBACK
+  SUBTITLE
+  METADATA
+  ABUSE
+  OTHER
+}
+
+enum NoticeState {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum Audience {
+  ALL
+  SELECTED
+  BOOKMARKS
+}
+
+enum NoticeType {
+  BROADCAST
+  RELEASE
+  REPLY
+}
+
+enum DeliveryState {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+enum SettingKey {
+  SITE_NAME
+  LOGO
+  FAVICON
+  CONTACT_EMAIL
+  COMMENTS_ENABLED
+  VIDEO
+  PRIVACY
+  TERMS
+  MAINTENANCE
+}
+
+enum RequestState {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id               String                   @id @default(cuid()) @db.VarChar(36)
+  email            String                   @unique @db.VarChar(254)
+  passwordHash     String
+  displayName      String
+  role             Role                     @default(USER)
+  state            AccountState             @default(ACTIVE)
+  verifiedAt       DateTime?
+  lockedAt         DateTime?
+  avatarId         String?                  @db.VarChar(36)
+  avatar           MediaAsset?              @relation("User_avatar", fields: [avatarId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  deletedAt        DateTime?
+  sessions         RefreshSession[]         @relation("RefreshSession_user")
+  verifications    EmailVerificationToken[] @relation("EmailVerificationToken_user")
+  resets           PasswordResetToken[]     @relation("PasswordResetToken_user")
+  preferences      NotificationPreference?  @relation("NotificationPreference_user")
+  uploads          MediaAsset[]             @relation("MediaAsset_uploadedBy")
+  bookmarks        Bookmark[]               @relation("Bookmark_user")
+  history          WatchHistory[]           @relation("WatchHistory_user")
+  ratings          Rating[]                 @relation("Rating_user")
+  comments         Comment[]                @relation("Comment_user")
+  reportedComments CommentReport[]          @relation("CommentReport_reporter")
+  assignedComments CommentReport[]          @relation("CommentReport_assignee")
+  reportedMovies   MovieReport[]            @relation("MovieReport_reporter")
+  assignedMovies   MovieReport[]            @relation("MovieReport_assignee")
+  authoredNotices  Notification[]           @relation("Notification_author")
+  notifications    UserNotification[]       @relation("UserNotification_user")
+  auditLogs        AuditLog[]               @relation("AuditLog_actor")
+  requests         IdempotencyRequest[]     @relation("IdempotencyRequest_user")
+
+  @@index([role, state, deletedAt])
+  @@index([createdAt])
+}
+
+model RefreshSession {
+  id         String           @id @default(cuid()) @db.VarChar(36)
+  userId     String           @db.VarChar(36)
+  user       User             @relation("RefreshSession_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tokenHash  String           @unique @db.Char(64)
+  familyId   String
+  expiresAt  DateTime
+  rotatedAt  DateTime?
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  createdAt  DateTime         @default(now())
+  views      MovieViewEvent[] @relation("MovieViewEvent_session")
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([familyId])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid()) @db.VarChar(36)
+  userId    String    @db.VarChar(36)
+  user      User      @relation("EmailVerificationToken_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid()) @db.VarChar(36)
+  userId    String    @db.VarChar(36)
+  user      User      @relation("PasswordResetToken_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model NotificationPreference {
+  userId     String   @db.VarChar(36)
+  user       User     @relation("NotificationPreference_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  releases   Boolean  @default(true)
+  replies    Boolean  @default(true)
+  broadcasts Boolean  @default(true)
+  updatedAt  DateTime @updatedAt
+
+  @@id([userId])
+}
+
+model Movie {
+  id              String         @id @default(cuid()) @db.VarChar(36)
+  slug            String         @unique
+  title           String
+  originalTitle   String?
+  synopsis        String         @db.Text
+  kind            Kind
+  releaseYear     Int
+  releaseDate     DateTime?      @db.Date
+  durationSeconds Int?
+  language        String
+  ageRating       String
+  quality         String?
+  releaseStatus   ReleaseStatus  @default(UPCOMING)
+  featured        Boolean        @default(false)
+  imdbId          String?
+  imdbScore       Decimal?       @db.Decimal(3, 1)
+  posterId        String?        @db.VarChar(36)
+  poster          MediaAsset?    @relation("Movie_poster", fields: [posterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  backdropId      String?        @db.VarChar(36)
+  backdrop        MediaAsset?    @relation("Movie_backdrop", fields: [backdropId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  trailerId       String?        @db.VarChar(36)
+  trailer         MediaAsset?    @relation("Movie_trailer", fields: [trailerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  publishState    PublishState   @default(DRAFT)
+  publishedAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+  genres          MovieGenre[]   @relation("MovieGenre_movie")
+  countries       MovieCountry[] @relation("MovieCountry_movie")
+  credits         Credit[]       @relation("Credit_movie")
+  seasons         Season[]       @relation("Season_movie")
+  bookmarks       Bookmark[]     @relation("Bookmark_movie")
+  ratings         Rating[]       @relation("Rating_movie")
+  comments        Comment[]      @relation("Comment_movie")
+  reports         MovieReport[]  @relation("MovieReport_movie")
+  banners         Banner[]       @relation("Banner_movie")
+  notices         Notification[] @relation("Notification_movie")
+
+  @@unique([id, kind])
+  @@index([publishState, deletedAt, publishedAt, id])
+  @@index([kind, releaseYear, releaseStatus])
+  @@index([title])
+  @@index([originalTitle])
+  @@index([quality])
+}
+
+model Genre {
+  id        String       @id @default(cuid()) @db.VarChar(36)
+  name      String       @unique
+  slug      String       @unique
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  deletedAt DateTime?
+  movies    MovieGenre[] @relation("MovieGenre_genre")
+}
+
+model MovieGenre {
+  movieId String @db.VarChar(36)
+  movie   Movie  @relation("MovieGenre_movie", fields: [movieId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  genreId String @db.VarChar(36)
+  genre   Genre  @relation("MovieGenre_genre", fields: [genreId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([movieId, genreId])
+  @@index([genreId, movieId])
+}
+
+model Country {
+  id        String         @id @default(cuid()) @db.VarChar(36)
+  name      String         @unique
+  slug      String         @unique
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  deletedAt DateTime?
+  movies    MovieCountry[] @relation("MovieCountry_country")
+  people    Person[]       @relation("Person_nationality")
+}
+
+model MovieCountry {
+  movieId   String  @db.VarChar(36)
+  movie     Movie   @relation("MovieCountry_movie", fields: [movieId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  countryId String  @db.VarChar(36)
+  country   Country @relation("MovieCountry_country", fields: [countryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([movieId, countryId])
+  @@index([countryId, movieId])
+}
+
+model Person {
+  id            String      @id @default(cuid()) @db.VarChar(36)
+  name          String
+  bio           String?     @db.Text
+  birthDate     DateTime?   @db.Date
+  nationalityId String?     @db.VarChar(36)
+  nationality   Country?    @relation("Person_nationality", fields: [nationalityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  imageId       String?     @db.VarChar(36)
+  image         MediaAsset? @relation("Person_image", fields: [imageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+  credits       Credit[]    @relation("Credit_person")
+
+  @@index([name])
+}
+
+model Credit {
+  movieId       String     @db.VarChar(36)
+  movie         Movie      @relation("Credit_movie", fields: [movieId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  personId      String     @db.VarChar(36)
+  person        Person     @relation("Credit_person", fields: [personId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  role          CreditRole
+  characterName String     @default("") @db.VarChar(100)
+  position      Int        @default(0)
+
+  @@id([movieId, personId, role, characterName])
+  @@index([personId, role])
+}
+
+model Season {
+  id           String       @id @default(cuid()) @db.VarChar(36)
+  kind         Kind
+  movieId      String       @db.VarChar(36)
+  movie        Movie        @relation("Season_movie", fields: [movieId, kind], references: [id, kind], onDelete: Restrict, onUpdate: Restrict)
+  number       Int
+  title        String
+  publishState PublishState @default(DRAFT)
+  publishedAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  deletedAt    DateTime?
+  episodes     Episode[]    @relation("Episode_season")
+
+  @@unique([movieId, number])
+  @@unique([id, kind])
+}
+
+model Episode {
+  id              String           @id @default(cuid()) @db.VarChar(36)
+  kind            Kind
+  seasonId        String           @db.VarChar(36)
+  season          Season           @relation("Episode_season", fields: [seasonId, kind], references: [id, kind], onDelete: Restrict, onUpdate: Restrict)
+  number          Int
+  title           String
+  synopsis        String?          @db.Text
+  durationSeconds Int?
+  airDate         DateTime?        @db.Date
+  thumbnailId     String?          @db.VarChar(36)
+  thumbnail       MediaAsset?      @relation("Episode_thumbnail", fields: [thumbnailId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  publishState    PublishState     @default(DRAFT)
+  publishedAt     DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
+  sources         VideoSource[]    @relation("VideoSource_episode")
+  subtitles       Subtitle[]       @relation("Subtitle_episode")
+  jobs            TranscodeJob[]   @relation("TranscodeJob_episode")
+  history         WatchHistory[]   @relation("WatchHistory_episode")
+  views           MovieViewEvent[] @relation("MovieViewEvent_episode")
+
+  @@unique([seasonId, number])
+  @@index([publishState, deletedAt, airDate])
+}
+
+model MediaAsset {
+  id           String         @id @default(cuid()) @db.VarChar(36)
+  kind         AssetKind
+  storageKey   String         @unique
+  mime         String
+  sizeBytes    BigInt         @db.UnsignedBigInt
+  checksum     String?
+  isPublic     Boolean        @default(false)
+  state        MediaState     @default(PENDING)
+  uploadedById String?        @db.VarChar(36)
+  uploadedBy   User?          @relation("MediaAsset_uploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  deletedAt    DateTime?
+  avatars      User[]         @relation("User_avatar")
+  posters      Movie[]        @relation("Movie_poster")
+  backdrops    Movie[]        @relation("Movie_backdrop")
+  trailers     Movie[]        @relation("Movie_trailer")
+  portraits    Person[]       @relation("Person_image")
+  thumbnails   Episode[]      @relation("Episode_thumbnail")
+  sources      VideoSource[]  @relation("VideoSource_asset")
+  subtitles    Subtitle[]     @relation("Subtitle_asset")
+  jobs         TranscodeJob[] @relation("TranscodeJob_input")
+  banners      Banner[]       @relation("Banner_asset")
+
+  @@index([kind, state])
+}
+
+model VideoSource {
+  id        String     @id @default(cuid()) @db.VarChar(36)
+  episodeId String     @db.VarChar(36)
+  episode   Episode    @relation("VideoSource_episode", fields: [episodeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assetId   String     @db.VarChar(36)
+  asset     MediaAsset @relation("VideoSource_asset", fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  type      SourceType
+  variant   String
+  height    Int?
+  bitrate   Int?
+  state     MediaState @default(PENDING)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  deletedAt DateTime?
+
+  @@unique([episodeId, type, variant])
+}
+
+model Subtitle {
+  id        String     @id @default(cuid()) @db.VarChar(36)
+  episodeId String     @db.VarChar(36)
+  episode   Episode    @relation("Subtitle_episode", fields: [episodeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assetId   String     @db.VarChar(36)
+  asset     MediaAsset @relation("Subtitle_asset", fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  language  String
+  label     String
+  state     MediaState @default(PENDING)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  deletedAt DateTime?
+
+  @@unique([episodeId, language, label])
+}
+
+model TranscodeJob {
+  id             String     @id @default(cuid()) @db.VarChar(36)
+  idempotencyKey String     @unique
+  episodeId      String     @db.VarChar(36)
+  episode        Episode    @relation("TranscodeJob_episode", fields: [episodeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  inputId        String     @db.VarChar(36)
+  input          MediaAsset @relation("TranscodeJob_input", fields: [inputId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  state          MediaState @default(PENDING)
+  attempts       Int        @default(0)
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  errorCode      String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([state, createdAt])
+}
+
+model Bookmark {
+  userId    String   @db.VarChar(36)
+  user      User     @relation("Bookmark_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movieId   String   @db.VarChar(36)
+  movie     Movie    @relation("Bookmark_movie", fields: [movieId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt DateTime @default(now())
+
+  @@id([userId, movieId])
+  @@index([userId, createdAt])
+}
+
+model WatchHistory {
+  userId          String   @db.VarChar(36)
+  user            User     @relation("WatchHistory_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  episodeId       String   @db.VarChar(36)
+  episode         Episode  @relation("WatchHistory_episode", fields: [episodeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  seconds         Int
+  durationSeconds Int
+  percent         Decimal  @db.Decimal(5, 2)
+  completed       Boolean  @default(false)
+  lastWatchedAt   DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@id([userId, episodeId])
+  @@index([userId, lastWatchedAt])
+}
+
+model Rating {
+  userId    String    @db.VarChar(36)
+  user      User      @relation("Rating_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movieId   String    @db.VarChar(36)
+  movie     Movie     @relation("Rating_movie", fields: [movieId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  score     Int       @db.UnsignedTinyInt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@id([userId, movieId])
+  @@index([movieId, deletedAt, score])
+}
+
+model Comment {
+  id        String          @id @default(cuid()) @db.VarChar(36)
+  userId    String          @db.VarChar(36)
+  user      User            @relation("Comment_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movieId   String          @db.VarChar(36)
+  movie     Movie           @relation("Comment_movie", fields: [movieId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  parentId  String?         @db.VarChar(36)
+  parent    Comment?        @relation("Comment_parent", fields: [parentId, movieId], references: [id, movieId], onDelete: Restrict, onUpdate: Restrict)
+  body      String          @db.Text
+  hiddenAt  DateTime?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  deletedAt DateTime?
+  replies   Comment[]       @relation("Comment_parent")
+  reports   CommentReport[] @relation("CommentReport_comment")
+
+  @@unique([id, movieId])
+  @@index([movieId, deletedAt, createdAt])
+}
+
+model CommentReport {
+  id          String      @id @default(cuid()) @db.VarChar(36)
+  commentId   String      @db.VarChar(36)
+  comment     Comment     @relation("CommentReport_comment", fields: [commentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reporterId  String      @db.VarChar(36)
+  reporter    User        @relation("CommentReport_reporter", fields: [reporterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assigneeId  String?     @db.VarChar(36)
+  assignee    User?       @relation("CommentReport_assignee", fields: [assigneeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  type        ReportType
+  state       ReportState @default(PENDING)
+  description String      @db.Text
+  adminNote   String?     @db.Text
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([state, createdAt])
+  @@index([assigneeId, state])
+}
+
+model MovieReport {
+  id          String      @id @default(cuid()) @db.VarChar(36)
+  movieId     String      @db.VarChar(36)
+  movie       Movie       @relation("MovieReport_movie", fields: [movieId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reporterId  String      @db.VarChar(36)
+  reporter    User        @relation("MovieReport_reporter", fields: [reporterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assigneeId  String?     @db.VarChar(36)
+  assignee    User?       @relation("MovieReport_assignee", fields: [assigneeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  type        ReportType
+  state       ReportState @default(PENDING)
+  description String      @db.Text
+  adminNote   String?     @db.Text
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([state, createdAt])
+  @@index([assigneeId, state])
+}
+
+model Banner {
+  id          String      @id @default(cuid()) @db.VarChar(36)
+  movieId     String      @db.VarChar(36)
+  movie       Movie       @relation("Banner_movie", fields: [movieId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assetId     String?     @db.VarChar(36)
+  asset       MediaAsset? @relation("Banner_asset", fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  title       String
+  description String?     @db.Text
+  position    Int
+  enabled     Boolean     @default(false)
+  activeFrom  DateTime
+  activeTo    DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  @@index([enabled, activeFrom, activeTo, position])
+}
+
+model Notification {
+  id             String             @id @default(cuid()) @db.VarChar(36)
+  idempotencyKey String             @unique
+  type           NoticeType
+  audience       Audience
+  title          String
+  body           String             @db.Text
+  state          NoticeState        @default(DRAFT)
+  scheduledAt    DateTime?
+  sentAt         DateTime?
+  attempts       Int                @default(0)
+  movieId        String?            @db.VarChar(36)
+  movie          Movie?             @relation("Notification_movie", fields: [movieId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  authorId       String?            @db.VarChar(36)
+  author         User?              @relation("Notification_author", fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  deliveries     UserNotification[] @relation("UserNotification_notification")
+
+  @@index([state, scheduledAt])
+}
+
+model UserNotification {
+  userId         String        @db.VarChar(36)
+  user           User          @relation("UserNotification_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  notificationId String        @db.VarChar(36)
+  notification   Notification  @relation("UserNotification_notification", fields: [notificationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  state          DeliveryState @default(PENDING)
+  deliveredAt    DateTime?
+  readAt         DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime      @default(now())
+
+  @@id([userId, notificationId])
+  @@index([userId, deletedAt, readAt, createdAt])
+}
+
+model MovieViewEvent {
+  id        String         @id @default(cuid()) @db.VarChar(36)
+  sessionId String         @db.VarChar(36)
+  session   RefreshSession @relation("MovieViewEvent_session", fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  episodeId String         @db.VarChar(36)
+  episode   Episode        @relation("MovieViewEvent_episode", fields: [episodeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  bucket    Int            @db.UnsignedInt
+  createdAt DateTime       @default(now())
+
+  @@unique([sessionId, episodeId, bucket])
+  @@index([createdAt, episodeId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid()) @db.VarChar(36)
+  actorId    String?  @db.VarChar(36)
+  actor      User?    @relation("AuditLog_actor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  action     String
+  targetType String
+  targetId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
+
+model SystemSetting {
+  key       SettingKey @id
+  value     Json
+  updatedAt DateTime   @updatedAt
+}
+
+model IdempotencyRequest {
+  id             String       @id @default(cuid()) @db.VarChar(36)
+  userId         String       @db.VarChar(36)
+  user           User         @relation("IdempotencyRequest_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operation      String
+  idempotencyKey String       @unique
+  payloadHash    String       @db.Char(64)
+  state          RequestState @default(PENDING)
+  resourceId     String?
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([expiresAt])
 }

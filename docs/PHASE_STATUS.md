@@ -1,3 +1,36 @@
+# 02 · MySQL, Prisma và seed
+
+### Kiểm tra lại cấu hình từ tệp · 14/12/2026
+
+- FAIL trước sửa trên MySQL local cổng 3306. Prisma CLI đọc được .env nhưng validateEnv loại DATABASE_URL khi Nest nạp file. Tiến trình thoát trước khi mở cổng 3000. Lần kiểm thử trên instance tạm đã có sẵn biến môi trường trong shell.
+- PASS sau khi khai báo cả hai URL trong schema cấu hình. npm run dev và Invoke-RestMethod trả status ok tại /api/v1/health/ready qua cổng 3000 và 5173. npm run db:status và npm run db:drift xác nhận moviex_dev đã cập nhật. Đọc được 12 phim, không chạy lại seed dev.
+- PASS npm run lint, npm run typecheck, npm run build, npm test (16 Jest, 1 Vitest), npm run test:db (4/4 trên moviex_test). Không đổi schema, migration hay hợp đồng HTTP.
+
+### Kiểm tra ban đầu
+
+**PASS trên MySQL local cô lập, 19/19 test đạt.** Instance tạm đã shutdown, thông tin kết nối tạm đã được dọn. Dịch vụ MySQL ban đầu vẫn Running. Không reset hoặc xóa database.
+
+14/12/2026 · `feature/mysql-persistence` từ main 74f1d33. Đầu vào 01 đã có trong main. Đã đọc SPEC, AGENTS, tài liệu và mã nguồn. Thử nghiệm trên Windows, Node 22.19.0, npm 10.9.3, Prisma 7.10.1. Máy có dịch vụ MySQL nhưng không có URL dự án. Đã dùng instance MySQL Community 8.4.7 riêng trên loopback cổng 34329, thư mục dữ liệu tạm mới, hai tài khoản khác nhau cho moviex_dev và moviex_test. Không truy cập dữ liệu dịch vụ MySQL có sẵn.
+
+| Tiêu chí | Kết quả | Lệnh và bằng chứng |
+|---|---|---|
+| Cài đặt, validate, generate | PASS | npm ci tạo client qua postinstall, 0 lỗ hổng theo npm. npm run db:validate và npm run db:generate thành công |
+| Migration từ trống | PASS | prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script với prisma.config.ts, bổ sung CHECK vào SQL. npm run db:migrate và npm run db:test:migrate áp dụng 20261214000100_initial trên hai DB mới |
+| Lịch sử và drift | PASS | npm run db:status, npm run db:drift trên dev và migrate status, migrate diff --exit-code trên test đều xác nhận đã cập nhật, không khác biệt Prisma nhận biết |
+| Seed | PASS | npm run db:seed hai lần trên dev. SQL đối chiếu 8 phim lẻ, 4 bộ, 2 draft, 12 mùa, 20 tập, 5 thể loại, 3 quốc gia, 6 người, 24 credit, 3 banner và 3 setting. Không có nguồn phát, rating hay lượt xem. Test seed lại với mật khẩu Admin khác giữ nguyên hash và số lượng |
+| Tách DB | PASS | Gán TEST_DATABASE_URL bằng URL dev của instance tạm rồi chạy npm run db:test:migrate, nhận exit 1 ngay khi đọc config như dự kiến. Test không fallback sang DATABASE_URL, không clear/reset DB |
+| Kiểm thử tích hợp | PASS | npm run test:db đạt 4/4 nhóm. Kiểm tra seed, FK và unique của rating/bookmark/history, giới hạn điểm, tập sai loại hoặc số, reply khác phim, RESTRICT khi xóa user, chống trùng delivery, notification, view, job, request, readiness và ERD |
+| Nest và hồi quy | PASS | npm run lint, npm run typecheck, npm run build, npm test đạt 14 Jest và 1 Vitest. Supertest với bản build trên dev trả 200 ở health, readiness và docs-json. Khi trỏ cổng đóng, readiness trả JSON 503 không chứa DSN và liveness vẫn 200 |
+| ERD và hướng dẫn | PASS | npm run db:docs tạo DB_ERD.puml và DB_DICTIONARY.md. Đối chiếu với information_schema khớp 31 bảng và 51 FK, bỏ qua _prisma_migrations. Dùng Node kiểm tra tên lệnh npm run trong README |
+
+### Lưu ý vận hành
+
+- Prisma engine từng gặp spawn EPERM trong sandbox và không sinh SQL khi thiếu datasource. Đã chạy lại với config có URL local và xác nhận SQL bằng việc áp dụng lên DB trống. Đã sửa tên quan hệ countries sau lỗi typecheck và sửa bộ sinh tài liệu trước khi kiểm tra lại.
+- Tệp chính gồm apps/api/prisma, prisma.config.ts, prisma.test.config.ts, src/config/database.ts, src/database, modules/health, test, env mẫu, package manifests, lockfile, README và docs. Không track .env hoặc Prisma Client sinh tự động.
+- Chủ repo cần tạo DB và tài khoản riêng theo README, điền apps/api/.env và .env.test rồi chạy migration, seed và test:db trên máy sử dụng thường xuyên. Admin tùy chọn. Chưa kiểm thử trên Linux/macOS, chưa render PlantUML hoặc chạy quy trình tạo migration tiếp theo. Không có auth, media, SMTP hay FFmpeg trong phạm vi này.
+
+---
+
 # 01 · Phân tích và khởi tạo nền tảng
 
 14/12/2026 · Nhánh `codex/phase-01-foundation` từ main 89a0823 · **PASS các tiêu chí kỹ thuật local**. Chờ review và merge trước bước 02.

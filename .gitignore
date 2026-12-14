@@ -16,3 +16,4 @@ generated/
 .my.cnf
 .DS_Store
 .vite/
+!.env.test.example

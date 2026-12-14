@@ -1,6 +1,6 @@
 # Hợp đồng HTTP MovieX
 
-## Đã triển khai · 01
+## Đã triển khai · 01–02
 
 Base local `http://127.0.0.1:3000/api/v1`. Vite chuyển tiếp nguyên đường dẫn.
 OpenAPI sinh từ controller và DTO tại [JSON](http://127.0.0.1:3000/api/docs-json), [Swagger UI](http://127.0.0.1:3000/api/docs). Đây là nguồn đối chiếu khi chạy.
@@ -8,6 +8,13 @@ OpenAPI sinh từ controller và DTO tại [JSON](http://127.0.0.1:3000/api/docs
 | Phương thức | Đường dẫn tương đối | Quyền | HTTP 200 |
 |---|---|---|---|
 | GET | /health | Công khai | `{"status":"ok"}` xác nhận tiến trình trả lời HTTP, không kiểm tra DB hay media |
+| GET | /health/ready | Công khai | `{"status":"ok"}` sau khi Prisma đọc được bảng SystemSetting, kể cả khi bảng trống |
+
+Readiness trả HTTP 503 nếu MySQL hoặc bảng chưa sẵn sàng. Body gồm code `HTTP_503`, message `Lỗi máy chủ` và requestId. Không trả host, tên DB, URL, lỗi driver hay số bản ghi. Kiểm tra này không thay thế migrate status và kiểm tra drift. Web hiện hiển thị trạng thái HTTP từ /health.
+
+### Kiểu dữ liệu
+
+Schema nội bộ và enum xem [từ điển](DB_DICTIONARY.md). Chưa có endpoint nghiệp vụ. DTO tương lai chỉ chọn trường được phép, ID CUID hoặc chuỗi seed giữ nguyên kiểu string. BigInt như sizeBytes thành chuỗi thập phân, Decimal điểm và phần trăm thành JSON number trong phạm vi hữu hạn. Enum dùng chữ hoa như MOVIE, TV_SERIES, DRAFT, PUBLISHED. Không serialize trực tiếp Prisma model. Không trả hash, khóa storage, audit metadata nội bộ hoặc URL nguồn private. Episode thuộc Season, từ Season suy ra Movie. Mùa kỹ thuật 0 không hiện trong danh sách mùa.
 
 Mỗi request nhận `X-Request-Id` UUID do server cấp. Health dùng `Cache-Control: no-store`.
 Thành công trả trực tiếp JSON DTO. Lỗi trả HTTP 4xx/5xx với `{"code":"HTTP_404","message":"Không tìm thấy tài nguyên","requestId":"<uuid>"}`.
@@ -24,7 +31,6 @@ Các nhóm dưới đây mô tả hợp đồng sơ bộ. CRUD gồm GET danh s�
 
 | Bước | Quyền | Phương thức và tài nguyên |
 |---|---|---|
-| 02 | Nội bộ | Schema, migration và seed, không mở API dữ liệu |
 | 03 | Guest / phiên | POST /auth/{register,verify-email,login,refresh,logout,logout-all,forgot-password,reset-password,change-password} |
 | 03 | Chủ tài khoản | GET/PATCH /me, PUT /me/avatar, GET /me/sessions, DELETE /me/sessions/:id |
 | 04 | Public | GET /movies, /movies/:slug, /movies/:slug/related, /movies/:slug/seasons, /seasons/:id/episodes, /search/suggest, /genres, /countries, /banners, /trending, /settings/public |
