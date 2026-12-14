@@ -1,3 +1,21 @@
+# 04 · Backend danh mục phim và quản trị nội dung
+
+14/12/2026 · `feature/movie-catalog` từ main `d1e861e` đã merge Auth · **PASS trong phạm vi backend local**.
+
+| Tiêu chí | Kết quả | Kiểm chứng |
+|---|---|---|
+| Tiền đề, schema và hồi quy | PASS | `npm run db:status`, `npm run db:drift`, `npm run db:validate` đạt trên cấu hình local. Không có thay đổi schema, migration, seed hay dependency |
+| Guest và User chỉ thấy phim công khai | PASS | Supertest kiểm tra list, detail, related, search, suggestions, featured, latest, trending, mùa, tập và banner khi nháp, ẩn, xóa và phục hồi. Kiểm tra lịch UTC, ẩn asset riêng tư và trường nội bộ |
+| RBAC, CRUD và audit | PASS | Guest 401, User 403, Admin 200 trên bảy nhóm quản trị. Tạo, sửa, preview, publish/unpublish, xóa mềm, restore, từ chối slug trùng, FK sai và xóa dữ liệu còn tham chiếu. Kiểm tra rollback quan hệ, audit, tập 0 và hoán đổi tập trong cùng mùa |
+| Lọc, phân trang, xếp hạng | PASS | MySQL EXPLAIN kiểm tra chỉ mục khả dụng. Kiểm tra nhiều credit và thể loại cùng khớp, số lượng, trang trống, hòa điểm, lượt xem trong và ngoài 7 ngày, rating đã xóa |
+| Hợp đồng và media | PASS | Kiểm tra OpenAPI body/query và mã HTTP. GET qua Nest 3000 và proxy Vite 5173 cho 10 phim, 3 banner, 4 phim khớp ví dụ lọc trong contract. Chi tiết demo-movie-10 trả 404, admin/movies không token trả 401. Phim công khai báo PENDING và playable=false |
+| Phân tích tĩnh và build | PASS | `npm run lint`, `npm run typecheck`, `npm run build` từ root cho cả API và web |
+| Hồi quy tự động | PASS | `npm test` đạt 13 Jest, 6 HTTP và 3 Vitest. `npm run test:db` đạt 15/15 trên moviex_test, gồm 6 auth, 5 catalog, 4 DB. Không có migration chờ hay drift trên test |
+
+Mã chính ở `apps/api/src/modules/catalog/`, đăng ký qua `apps/api/src/app.ts`. Thông báo 409 dùng chung trong `common/http.ts`. `apps/api/package.json` đưa `test/catalog.integration.ts` vào bộ hồi quy. Test kiểm tra đúng moviex_test trước khi seed và dọn fixture theo ID hoặc tiền tố ngẫu nhiên. Không reset DB dev.
+
+Không có blocker cho bước 04. Chưa kiểm thử tải lớn, phát video, upload hoặc nguồn READY thật. Chưa xây dựng giao diện danh mục. Không cần thêm biến môi trường. Chủ repo kiểm tra [hợp đồng](API_CONTRACT.md), thử theo [README](../README.md) và merge thủ công khi chấp thuận. Dừng trước bước 05.
+
 # 03 · Xác thực, tài khoản và phân quyền
 
 14/12/2026 · `feature/account-auth` từ main 338a470 · **PASS trong phạm vi API local và dev outbox**. Đã xác nhận merge bước 02. Không thay đổi migration hoặc seed dev.

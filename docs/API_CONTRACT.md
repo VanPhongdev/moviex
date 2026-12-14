@@ -1,6 +1,6 @@
 # Hợp đồng HTTP MovieX
 
-## Đã triển khai · 01–03
+## Đã triển khai · 01–04
 
 Base local `http://127.0.0.1:3000/api/v1`. Vite chuyển tiếp nguyên đường dẫn.
 OpenAPI sinh từ controller và DTO tại [JSON](http://127.0.0.1:3000/api/docs-json), [Swagger UI](http://127.0.0.1:3000/api/docs). Đây là nguồn đối chiếu khi chạy.
@@ -49,10 +49,64 @@ Mỗi request nhận `X-Request-Id` UUID do server cấp. Health dùng `Cache-Co
 Thành công trả trực tiếp JSON DTO. Lỗi trả HTTP 4xx/5xx với `{"code":"HTTP_404","message":"Không tìm thấy tài nguyên","requestId":"<uuid>"}`.
 Không phản chiếu input, stack hay token. Khi thêm DTO đầu vào, `details?` dự kiến là danh sách `{field,message}` an toàn cho form. Mã 400 cho input sai, 401 thiếu xác thực, 403 thiếu quyền, 404 không thấy hoặc cần ẩn, 409 xung đột, 429 vượt giới hạn, 500 lỗi nội bộ.
 
-## Quy ước cho các giai đoạn sau
+## Danh mục phim
+
+Base `/api/v1`. Các GET dưới đây dùng được cho Guest, User và Admin. Cùng áp dụng điều kiện PUBLISHED và chưa xóa cho phim và các cấp cha của tập. Truy vấn chi tiết hoặc quan hệ của phim ẩn trả 404.
+
+| GET | Kết quả |
+|---|---|
+| /movies, /movies/search | Trang phim theo bộ lọc |
+| /movies/featured, /movies/latest, /movies/trending | Phim có cờ featured, mới công khai, nhiều lượt xem trong 7 ngày qua |
+| /movies/suggestions | Bắt buộc q, trả trang phim để lấy title, slug, posterId |
+| /movies/:slug | Chi tiết gồm synopsis, credits kèm person, trailerId, imdbId, imdbScore, seasons kèm episodes và feature |
+| /movies/:slug/related | Có chung thể loại, loại chính phim đó |
+| /movies/:id/seasons, /seasons/:id/episodes | Trang mùa hoặc tập TV theo number tăng dần. Dùng ID thay vì slug |
+| /genres, /countries, /people | Trang dữ liệu chưa xóa, q theo tên tùy chọn, thứ tự name rồi id tăng dần |
+| /banners/active | Banner bật, chưa xóa, phim công khai, activeFrom ≤ hiện tại < activeTo hoặc chưa đặt ngày kết thúc. Theo position rồi id tăng dần |
+
+Danh sách nhận page 1–1000000 và limit 1–100. Mặc định là 1 và 20. Ví dụ `GET /movies?genre=demo-genre-0,demo-genre-1&kind=MOVIE&sort=rating&page=1&limit=5`. Kết quả khi không khớp là `{"items":[],"total":0,"page":1,"limit":5,"totalPages":0}`. Trang vượt cuối vẫn giữ tổng thực.
+
+- /movies, search, featured, latest và trending nhận q dài 1–100 ký tự sau trim (tên phim, tên gốc, diễn viên hoặc đạo diễn), genre và country (tối đa 20 slug cách nhau bằng dấu phẩy, khớp bất kỳ trong nhóm), year, kind (MOVIE, TV_SERIES), releaseStatus (UPCOMING, ONGOING, COMPLETED), quality (SD, HD, FHD, UHD, 4K, 480p, 720p, 1080p, 2160p). Các nhóm kết hợp bằng AND.
+- sort mặc định latest theo publishedAt DESC, id DESC. popular ưu tiên số sự kiện xem từ trước tới nay. rating ưu tiên điểm trung bình rồi số đánh giá chưa xóa, giảm dần. Mọi trường hợp hòa dùng thứ tự latest. Hai route latest và trending cố định thứ tự riêng. Nếu chưa có lượt xem, trending trả thứ tự latest.
+- Mỗi phim có id, slug, title, originalTitle, kind, releaseYear, releaseDate, durationSeconds, language, ageRating, quality, releaseStatus, featured, publishedAt, genres và countries (id, name, slug), posterId, backdropId, ratingCount và ratingAverage (null nếu chưa có điểm). Danh sách thêm views theo cửa sổ tương ứng. Phim và tập trả `{"availability":"PENDING","playable":false}` trong metadata. ID ảnh/trailer thiếu hoặc không hợp lệ trả null. Phim lẻ ẩn mùa kỹ thuật, feature là null nếu tập chưa công khai.
+
+### Quản trị nội dung
+
+Yêu cầu Bearer ADMIN. Với R thuộc movies, genres, countries, people, seasons, episodes, banners, dùng các đường dẫn sau.
+
+| Phương thức | Kết quả |
+|---|---|
+| GET /admin/R | Trang theo page, limit, gồm bản xóa mềm, updatedAt rồi id giảm dần |
+| POST /admin/R | 201 bản ghi mới |
+| GET, PATCH, DELETE /admin/R/:id | 200 bản ghi theo ID, sau sửa hoặc sau xóa mềm |
+| POST /admin/R/:id/restore | 200 khôi phục, phim/mùa/tập về DRAFT, banner tắt |
+| POST /admin/{movies,seasons,episodes}/:id/{publish,unpublish} | 200 thay trạng thái, không cần body |
+| GET /admin/movies/:id/preview | Như chi tiết Admin, gồm cả quan hệ nháp |
+| PUT /admin/movies/:id/credits | 200 phim sau khi thay danh sách credit. Mảng rỗng xóa các phân công |
+| PUT /admin/seasons/:id/episodes/order | 200 trả id mùa và episodes gồm id, number. Body `{"episodeIds":["id-b","id-a"]}` sắp 2–100 tập khác nhau cùng mùa vào các vị trí đã chọn |
+
+Ví dụ POST /admin/movies tạo bản nháp hư cấu
+
+```json
+{
+  "slug": "phia-ben-doi", "title": "Phía bên đồi", "kind": "MOVIE",
+  "synopsis": "Hai chị em tìm lại khu vườn cũ.", "language": "vi",
+  "releaseYear": 2025, "releaseDate": "2025-06-10", "durationSeconds": 5100,
+  "ageRating": "P", "quality": "HD", "genreIds": ["demo-genre-0"]
+}
+```
+
+- Phim bắt buộc slug, title, synopsis, kind, releaseYear (1888 đến năm UTC hiện tại cộng 10), language, ageRating (P, K, T13, T16, T18). releaseDate cùng năm, durationSeconds 1–86400. Có thể thêm originalTitle, releaseStatus, featured, posterId, backdropId, trailerId, genreIds, countryIds và credits. PATCH ví dụ `{"featured":true,"countryIds":[]}`. Bỏ qua trường để giữ giá trị, gửi mảng để thay toàn bộ. slug và kind của phim cố định. Không dùng slug trùng route tĩnh.
+- Credit ví dụ `{"credits":[{"personId":"id-nguoi","role":"ACTOR","characterName":"Lan","position":0}]}`. Hỗ trợ ACTOR, DIRECTOR, WRITER, PRODUCER, CREW. Tối đa 150 phân công, position mặc định theo thứ tự gửi.
+- Genres và countries cần name, slug. People cần name, có thể gửi bio, birthDate, nationalityId, imageId. Không cho xóa khi còn tham chiếu, kể cả từ phim đã xóa mềm.
+- Mùa TV cần movieId, number, title. Tập TV cần seasonId, number, title và có thể thêm synopsis, airDate, durationSeconds, thumbnailId. Không đổi cha. Số từ 1 đến 100000. Phim lẻ tự tạo mùa 0 và tập 0, đồng bộ tên và thời lượng qua PATCH phim. Publish tập TV thiếu nguồn hợp lệ trả 409.
+- Banner ví dụ `{"movieId":"demo-movie-0","title":"Phim trong tuần","position":0,"enabled":true,"activeFrom":"2026-12-01T00:00:00Z","activeTo":null}`. Tùy chọn description, assetId. Phải trỏ tới phim công khai. Ẩn hoặc xóa phim sẽ tắt banner liên quan.
+- PATCH phải có trường hợp lệ. 400 cho input sai, asset sai loại hoặc quan hệ không hợp lệ, 401 thiếu xác thực, 403 thiếu quyền, 404 thiếu bản ghi hoặc cha, 409 trùng slug/số, trạng thái xung đột hoặc còn tham chiếu. Chỉ nhận ID asset công khai READY đúng loại, không nhận URL.
+
+## Quy ước chung
 
 ID trả về dưới dạng chuỗi, kể cả khóa số lớn. Thời điểm UTC ISO 8601 kết thúc Z, ngày lịch YYYY-MM-DD. Hiển thị Asia/Ho_Chi_Minh. Khoảng thống kê [from,to).
-Danh sách nhận page nguyên ≥1 (mặc định 1), limit 1–100 (mặc định 20). Vượt giới hạn trả 400. Kết quả `{items,page,limit,total,totalPages}`, trang trống có items = []. Sắp xếp theo trường cho phép, mặc định createdAt DESC rồi id DESC.
+Danh sách phân trang nhận page nguyên ≥1 (mặc định 1), limit 1–100 (mặc định 20). Vượt giới hạn trả 400. Kết quả `{items,page,limit,total,totalPages}`, trang trống có items = []. Thứ tự mặc định theo từng tài nguyên như mô tả ở trên.
 
 ## Dự kiến · chưa mở endpoint
 
@@ -60,12 +114,11 @@ Các nhóm dưới đây mô tả hợp đồng sơ bộ. CRUD gồm GET danh s�
 
 | Bước | Quyền | Phương thức và tài nguyên |
 |---|---|---|
-| 04 | Public | GET /movies, /movies/:slug, /movies/:slug/related, /movies/:slug/seasons, /seasons/:id/episodes, /search/suggest, /genres, /countries, /banners, /trending, /settings/public |
-| 04 | Admin | CRUD /admin/{movies,seasons,episodes,genres,countries,people,banners}, POST /admin/movies/:id/{publish,unpublish,restore}, GET /admin/movies/:id/preview |
-| 05 | Admin | POST /admin/media, GET /admin/jobs/:id, POST /admin/jobs/:id/cancel, PUT /admin/episodes/:id/{sources,subtitles,publish} |
+| 05 | Admin | POST /admin/media, GET /admin/jobs/:id, POST /admin/jobs/:id/cancel, PUT /admin/episodes/:id/{sources,subtitles} |
 | 05 | Public / đã xác minh | GET /media/artwork/:id và /media/trailers/:id công khai hợp lệ. POST /episodes/:id/playback, GET hoặc HEAD /media/playback/:id/* có quyền, MP4 Range 206/416, HLS và VTT |
 | 06 | User | GET /me/{bookmarks,history,recommendations}, PUT/DELETE /me/bookmarks/:movieId, PUT/DELETE /me/history/:episodeId, DELETE /me/history, POST /episodes/:id/views |
 | 06 | User | PUT/DELETE /movies/:id/rating, GET/POST /movies/:id/comments, PATCH/DELETE /comments/:id, POST /reports |
 | 07 | User | GET /me/notifications, PATCH /me/notifications/:id, POST /me/notifications/read-all, DELETE /me/notifications/:id, PATCH /me/preferences |
 | 07 | Admin | GET/PATCH /admin/{users,comments,ratings,reports} theo danh sách/ID, POST /admin/users/:id/revoke, CRUD /admin/notifications, POST /admin/notifications/:id/{send,schedule,cancel} |
 | 08 | Admin | GET /admin/{dashboard,audit-logs,settings}, PATCH /admin/settings |
+| 08 | Public | GET /settings/public |

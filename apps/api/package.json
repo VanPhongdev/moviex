@@ -16,7 +16,7 @@
     "db:seed": "prisma db seed",
     "db:docs": "node prisma/docs.mjs",
     "db:test:migrate": "prisma migrate deploy --config prisma.test.config.ts",
-    "test:db": "npm run db:test:migrate && prisma migrate status --config prisma.test.config.ts && prisma migrate diff --config prisma.test.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code && tsc && node --test --test-concurrency=1 dist/test/mysql.integration.js dist/test/auth.integration.js"
+    "test:db": "npm run db:test:migrate && prisma migrate status --config prisma.test.config.ts && prisma migrate diff --config prisma.test.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code && tsc && node --test --test-concurrency=1 dist/test/mysql.integration.js dist/test/auth.integration.js dist/test/catalog.integration.js"
   },
   "devDependencies": {
     "@types/bcrypt": "6.0.0",

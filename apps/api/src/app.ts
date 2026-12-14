@@ -8,6 +8,7 @@ import { runtimeEnv } from './config/env.js'
 import { AuthModule } from './modules/auth/auth.module.js'
 import { Roles } from './modules/auth/policy.js'
 import { UsersModule } from './modules/users/users.module.js'
+import { CatalogModule } from './modules/catalog/catalog.module.js'
 import { HealthModule } from './modules/health/health.module.js'
 
 @Controller('test/admin')
@@ -21,7 +22,7 @@ class AdminProbe {
   imports: [ConfigModule.forRoot({
     isGlobal: true, validate: runtimeEnv,
     envFilePath: process.env.NODE_ENV === 'test' ? '.env.test' : '.env',
-  }), HealthModule, AuthModule, UsersModule],
+  }), HealthModule, AuthModule, UsersModule, CatalogModule],
 })
 class AppModule {}
 
