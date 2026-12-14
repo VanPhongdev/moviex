@@ -1,3 +1,4 @@
+import { AdminModule } from './modules/admin/admin.module.js'
 import { Controller, Get, HttpCode, Module, ValidationPipe } from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { NestFactory } from '@nestjs/core'
@@ -24,7 +25,7 @@ class AdminProbe {
   imports: [ConfigModule.forRoot({
     isGlobal: true, validate: runtimeEnv,
     envFilePath: process.env.NODE_ENV === 'test' ? '.env.test' : '.env',
-  }), HealthModule, AuthModule, UsersModule, CatalogModule, MediaModule, ActivityModule],
+  }), HealthModule, AuthModule, UsersModule, CatalogModule, MediaModule, ActivityModule, AdminModule],
 })
 class AppModule {}
 

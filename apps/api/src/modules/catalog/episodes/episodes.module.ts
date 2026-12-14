@@ -98,27 +98,27 @@ class AdminEpisodeController {
   @Patch(':id')
   edit(@Current() actor: Principal, @Param('id') id: string, @Body() input: EditEpisode) {
     checkPatch(input)
-    return this.store.write(actor, 'Episode', 'update', tx => edit(tx, id, input))
+    return this.store.modify(actor, 'Episode', 'update', id, tx => edit(tx, id, input))
   }
 
   @Delete(':id')
   remove(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Episode', 'delete', tx => state(tx, id, 'delete'))
+    return this.store.modify(actor, 'Episode', 'delete', id, tx => state(tx, id, 'delete'))
   }
 
   @Post(':id/restore') @Updated()
   restore(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Episode', 'restore', tx => state(tx, id, 'restore'))
+    return this.store.modify(actor, 'Episode', 'restore', id, tx => state(tx, id, 'restore'))
   }
 
   @Post(':id/publish') @Updated()
   publish(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Episode', 'publish', tx => state(tx, id, 'publish'))
+    return this.store.modify(actor, 'Episode', 'publish', id, tx => state(tx, id, 'publish'))
   }
 
   @Post(':id/unpublish') @Updated()
   unpublish(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Episode', 'unpublish', tx => state(tx, id, 'unpublish'))
+    return this.store.modify(actor, 'Episode', 'unpublish', id, tx => state(tx, id, 'unpublish'))
   }
 }
 

@@ -8,7 +8,7 @@ import { FileInterceptor } from '@nestjs/platform-express'
 
 export const MiB = 1024 ** 2
 export const limits = {
-  VIDEO: 1024, TRAILER: 100, AVATAR: 2, SUBTITLE: 1, POSTER: 8, BACKDROP: 8, BANNER: 8, PORTRAIT: 8, THUMBNAIL: 8,
+  LOGO: 2, FAVICON: 2, VIDEO: 1024, TRAILER: 100, AVATAR: 2, SUBTITLE: 1, POSTER: 8, BACKDROP: 8, BANNER: 8, PORTRAIT: 8, THUMBNAIL: 8,
 }
 export type Kind = keyof typeof limits
 export type Upload = { path: string, mimetype: string, originalname: string, size: number }

@@ -201,7 +201,8 @@ test('catalog lifecycle, private metadata, relationships, windows and audit atom
   const logs = await db.auditLog.findMany({ where: { actorId: adminId, targetId: movie.id } })
   assert.equal(logs.filter(l => l.action === 'catalog.create').length, 1)
   assert.equal(logs.filter(l => l.action === 'catalog.update').length, 3)
-  assert.ok(logs.every(l => !l.metadata))
+  assert.ok(logs.every(l => JSON.stringify(l.metadata).includes('"SUCCESS"')))
+  assert.ok(!/storageKey|description|email|password|synopsis/i.test(JSON.stringify(logs)))
 })
 
 test('series hierarchy, ordering, soft delete, metadata publication and pending sources', async () => {

@@ -62,7 +62,7 @@ class AdminSeasonController {
 
   @Put(':id/episodes/order')
   reorder(@Current() actor: Principal, @Param('id') id: string, @Body() input: EpisodeOrder) {
-    return this.store.write(actor, 'Season', 'reorder', async tx => {
+    return this.store.modify(actor, 'Season', 'reorder', id, async tx => {
       required(await tx.season.findFirst({
         where: { id, kind: 'TV_SERIES', deletedAt: null, movie: { deletedAt: null } },
       }))
@@ -109,27 +109,27 @@ class AdminSeasonController {
   @Patch(':id')
   edit(@Current() actor: Principal, @Param('id') id: string, @Body() input: EditSeason) {
     checkPatch(input)
-    return this.store.write(actor, 'Season', 'update', tx => edit(tx, id, input))
+    return this.store.modify(actor, 'Season', 'update', id, tx => edit(tx, id, input))
   }
 
   @Delete(':id')
   remove(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Season', 'delete', tx => state(tx, id, 'delete'))
+    return this.store.modify(actor, 'Season', 'delete', id, tx => state(tx, id, 'delete'))
   }
 
   @Post(':id/restore') @Updated()
   restore(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Season', 'restore', tx => state(tx, id, 'restore'))
+    return this.store.modify(actor, 'Season', 'restore', id, tx => state(tx, id, 'restore'))
   }
 
   @Post(':id/publish') @Updated()
   publish(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Season', 'publish', tx => state(tx, id, 'publish'))
+    return this.store.modify(actor, 'Season', 'publish', id, tx => state(tx, id, 'publish'))
   }
 
   @Post(':id/unpublish') @Updated()
   unpublish(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Season', 'unpublish', tx => state(tx, id, 'unpublish'))
+    return this.store.modify(actor, 'Season', 'unpublish', id, tx => state(tx, id, 'unpublish'))
   }
 }
 

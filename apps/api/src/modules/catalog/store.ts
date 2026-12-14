@@ -1,3 +1,4 @@
+import { audit } from '../../common/audit.js'
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../../database/prisma.module.js'
 import { Prisma } from '../../generated/prisma/client.js'
@@ -30,14 +31,20 @@ export class CatalogStore {
   constructor(private readonly prisma: PrismaService) {}
   get db() { return this.prisma.client }
 
+  modify<T extends { id: string }>(actor: Principal, targetType: string, action: string, id: string,
+    run: (tx: Tx) => Promise<T>) {
+    return this.write(actor, targetType, action, run, id)
+  }
+
   async write<T extends { id: string }>(actor: Principal | { id: null }, targetType: string, action: string,
-    run: (tx: Tx) => Promise<T>): Promise<T> {
+    run: (tx: Tx) => Promise<T>, id?: string): Promise<T> {
     try {
       return await this.db.$transaction(async tx => {
+        const before = id ? await status(tx, targetType, id) : null
         const result = await run(tx)
-        await tx.auditLog.create({ data: {
-          actorId: actor.id, targetId: result.id, targetType, action: (actor.id ? 'catalog.' : 'sample.') + action,
-        } })
+        const after = await status(tx, targetType, result.id)
+        await audit(tx, actor.id, (actor.id ? 'catalog.' : 'sample.') + action,
+          targetType, result.id, before, after ?? { deleted: true })
         return result
       }, { isolationLevel: 'Serializable' })
     } catch (error) {
@@ -48,5 +55,24 @@ export class CatalogStore {
       }
       throw error
     }
+  }
+}
+
+async function status(tx: Tx, type: string, id: string) {
+  const where = { id }
+  const select = { deletedAt: true, publishState: true }
+  const basic = { where, select: { deletedAt: true } }
+  switch (type) {
+    case 'Movie': return tx.movie.findUnique({ where, select })
+    case 'Season': return tx.season.findUnique({ where, select })
+    case 'Episode': return tx.episode.findUnique({ where, select })
+    case 'Banner': return tx.banner.findUnique({ where, select: { enabled: true, deletedAt: true } })
+    case 'Genre': return tx.genre.findUnique(basic)
+    case 'Person': return tx.person.findUnique(basic)
+    case 'Country': return tx.country.findUnique(basic)
+    case 'MediaAsset': return tx.mediaAsset.findUnique({ where, select: { state: true, deletedAt: true } })
+    case 'TranscodeJob': return tx.transcodeJob.findUnique({ where, select: { state: true, attempts: true } })
+    case 'Subtitle': return { deleted: !await tx.subtitle.count({ where }) }
+    default: return {}
   }
 }

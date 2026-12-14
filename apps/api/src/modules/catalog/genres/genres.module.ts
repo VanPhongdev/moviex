@@ -70,17 +70,17 @@ class AdminGenreController {
   @Patch(':id')
   edit(@Current() actor: Principal, @Param('id') id: string, @Body() input: EditLabel) {
     checkPatch(input)
-    return this.store.write(actor, 'Genre', 'update', tx => edit(tx, id, input))
+    return this.store.modify(actor, 'Genre', 'update', id, tx => edit(tx, id, input))
   }
 
   @Delete(':id')
   remove(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Genre', 'delete', tx => state(tx, id, 'delete'))
+    return this.store.modify(actor, 'Genre', 'delete', id, tx => state(tx, id, 'delete'))
   }
 
   @Post(':id/restore') @Updated()
   restore(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Genre', 'restore', tx => state(tx, id, 'restore'))
+    return this.store.modify(actor, 'Genre', 'restore', id, tx => state(tx, id, 'restore'))
   }
 }
 

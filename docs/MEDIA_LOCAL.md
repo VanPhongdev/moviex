@@ -34,9 +34,10 @@ Dùng Bearer của Admin đã xác minh trong [Swagger](http://127.0.0.1:3000/ap
 | kind | Định dạng và dung lượng tối đa | Ánh xạ |
 |---|---|---|
 | POSTER, BACKDROP, PORTRAIT, BANNER, THUMBNAIL | PNG hoặc JPEG 8 MiB, tối đa 4096² pixel, lưu lại PNG | PATCH tương ứng posterId, backdropId, imageId, assetId, thumbnailId |
+| LOGO, FAVICON | PNG hoặc JPEG 2 MiB, chuyển thành PNG | PATCH /admin/settings theo khóa cùng tên. Chỉ phục vụ ảnh đang gắn |
 | AVATAR | PNG hoặc JPEG 2 MiB, tối đa 1024² pixel | POST riêng /users/me/avatar tự gắn cho chủ tài khoản |
 | TRAILER | video/mp4 .mp4 100 MiB, tối đa 600 giây | Chuyển đồng bộ H.264/AAC, PATCH trailerId |
-| VIDEO | video/mp4 .mp4 1024 MiB, 144–2160 pixel chiều cao, 144–4096 chiều rộng, tối đa 3 giờ | episodeId bắt buộc, tự gắn khi job thành công |
+| VIDEO | video/mp4 .mp4 1024 MiB, 144–2160 pixel chiều cao, 144–4096 chiều rộng, tối đa 3 giờ | episodeId bắt buộc, tự gắn khi job thành công. VIDEO trong settings có thể hạ giới hạn dung lượng và thời lượng cho upload mới |
 | SUBTITLE | text/vtt .vtt UTF-8 1 MiB | PUT liên kết theo language và label |
 
 Giới hạn áp dụng cả cho ảnh và trailer sau chuẩn hóa. Ảnh cần MIME image/png hoặc image/jpeg cùng đuôi .png, .jpg hoặc .jpeg tương ứng. VTT chỉ hỗ trợ đoạn văn bản thuần, mốc tăng dần, ID số tùy chọn. Không dùng thẻ, ký tự <, >, &, STYLE, REGION hoặc cue settings.

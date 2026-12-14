@@ -6,7 +6,7 @@ import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCookieAuth, ApiHeader, ApiOpera
 import { IsString, Length, Matches } from 'class-validator'
 import type { Request, Response } from 'express'
 import { PrismaModule } from '../../database/prisma.module.js'
-import { CookieOrigin, Current, type Principal, Public } from '../auth/policy.js'
+import { CookieOrigin, Current, type Principal, Public, Viewing } from '../auth/policy.js'
 import { Admin, Paginated } from '../catalog/http.js'
 import { Page } from '../catalog/catalog.dto.js'
 import { CatalogStore, pageOf, paging, required, visible } from '../catalog/store.js'
@@ -50,14 +50,16 @@ class AdminMedia {
   async list(@Query() page: Page) {
     const db = this.store.db
     const where = { deletedAt: null, kind: { not: 'AVATAR' as const } }
-    const [rows, total] = await db.$transaction([
+    const [rows, total, icons] = await db.$transaction([
       db.mediaAsset.findMany({ where, ...paging(page), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: { id: true, kind: true, state: true, sizeBytes: true, createdAt: true, mime: true, _count: true },
       }),
       db.mediaAsset.count({ where }),
+      db.systemSetting.findMany({ where: { key: { in: ['LOGO', 'FAVICON'] } } }),
     ])
     return pageOf(rows.map(({ sizeBytes, _count, ...row }) => ({
-      ...row, sizeBytes: String(sizeBytes), references: Object.values(_count).reduce((n, value) => n + value, 0),
+      ...row, sizeBytes: String(sizeBytes), references: Object.values(_count).reduce((n, value) => n + value, 0) +
+        icons.filter(icon => icon.value === row.id).length,
     })), total, page)
   }
 
@@ -69,6 +71,16 @@ class AdminMedia {
       readySources: await db.videoSource.count({ where: readySource }),
       readyEpisodes: await db.episode.count({ where: { sources: { some: { ...readySource, type: 'MP4' } } } }),
     }
+  }
+
+  @Get('jobs') @Paginated('Tiến trình chuyển mã mới nhất')
+  async jobs(@Query() page: Page) {
+    const db = this.store.db
+    const [rows, total] = await db.$transaction([
+      db.transcodeJob.findMany({ ...paging(page), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: statusFields }),
+      db.transcodeJob.count(),
+    ])
+    return pageOf(rows, total, page)
   }
 
   @Get('jobs/:id')
@@ -86,7 +98,7 @@ class AdminMedia {
 
   @Post('jobs/:id/cancel') @HttpCode(200)
   cancel(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'TranscodeJob', 'cancel', async tx => {
+    return this.store.modify(actor, 'TranscodeJob', 'cancel', id, async tx => {
       const changed = await tx.transcodeJob.updateMany({ where: { id, state: { in: ['PENDING', 'PROCESSING'] } },
         data: { state: 'CANCELLED', finishedAt: new Date() } })
       if (!changed.count) throw new ConflictException()
@@ -97,7 +109,7 @@ class AdminMedia {
 
   @Post('jobs/:id/retry') @HttpCode(200)
   retry(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'TranscodeJob', 'retry', async tx => {
+    return this.store.modify(actor, 'TranscodeJob', 'retry', id, async tx => {
       const job = required(await tx.transcodeJob.findUnique({ where: { id } }))
       if (!['FAILED', 'CANCELLED'].includes(job.state) || await tx.transcodeJob.count({
         where: { episodeId: job.episodeId, state: { in: ['PROCESSING', 'PENDING'] } },
@@ -134,7 +146,7 @@ class AdminMedia {
 
   @Delete('episodes/:id/subtitles/:track')
   unmap(@Current() actor: Principal, @Param('id') episodeId: string, @Param('track') id: string) {
-    return this.store.write(actor, 'Subtitle', 'unmap', tx => tx.subtitle.delete({ where: { id, episodeId } }))
+    return this.store.modify(actor, 'Subtitle', 'unmap', id, tx => tx.subtitle.delete({ where: { id, episodeId } }))
   }
 }
 
@@ -193,9 +205,11 @@ class Files {
   @Get('artwork/:id')
   async art(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     const now = new Date()
+    const icons = await this.store.db.systemSetting.findMany({ where: { key: { in: ['LOGO', 'FAVICON'] } } })
     const asset = required(await this.store.db.mediaAsset.findFirst({ where: {
       id, isPublic: true, state: 'READY', deletedAt: null, mime: 'image/png',
       OR: [
+        { kind: { in: ['LOGO', 'FAVICON'] }, id: { in: icons.flatMap(x => typeof x.value === 'string' ? [x.value] : []) } },
         { kind: 'POSTER', posters: { some: visible } }, { kind: 'BACKDROP', backdrops: { some: visible } },
         { kind: 'PORTRAIT', portraits: { some: { deletedAt: null } } },
         { kind: 'THUMBNAIL', thumbnails: { some: { ...visible, season: { ...visible, movie: visible } } } },
@@ -206,7 +220,7 @@ class Files {
     return send(req, res, asset.storageKey, 'image.png', asset.mime)
   }
 
-  @Get('trailers/:id')
+  @Viewing() @Get('trailers/:id')
   async trailer(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     const asset = required(await this.store.db.mediaAsset.findFirst({ where: {
       id, kind: 'TRAILER', isPublic: true, state: 'READY', deletedAt: null, trailers: { some: visible },

@@ -1,3 +1,4 @@
+import { readSettings } from '../../common/settings.js'
 import { BadRequestException, ConflictException, Injectable, PayloadTooLargeException } from '@nestjs/common'
 import { lstat, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
@@ -64,10 +65,13 @@ export class Assets {
     let key: string | undefined
     try {
       if (!Object.hasOwn(limits, kind) || (kind === 'VIDEO' ? !episodeId : episodeId !== undefined)) throw new BadRequestException()
+      const policy = kind === 'VIDEO' ? (await readSettings(this.store.db)).VIDEO : undefined
+      if (policy && file.size > policy.maxUploadMiB * MiB) throw new PayloadTooLargeException()
       const isPublic = !['VIDEO', 'SUBTITLE', 'AVATAR'].includes(kind)
       const storageKey = key = await disk.allocate(isPublic)
       const dir = await disk.folder(storageKey)
       const { name, mime, info } = await validate(file, kind, dir)
+      if (policy && info && info.duration > policy.maxDurationSeconds) throw new BadRequestException()
       const path = join(dir, name)
       const sizeBytes = (await lstat(path)).size
       if (!sizeBytes || sizeBytes > limits[kind] * MiB) throw new PayloadTooLargeException()
@@ -101,11 +105,13 @@ export class Assets {
   }
 
   async remove(actor: Principal, id: string) {
-    const asset = await this.store.write(actor, 'MediaAsset', 'delete', async tx => {
+    const asset = await this.store.modify(actor, 'MediaAsset', 'delete', id, async tx => {
       const row = required(await tx.mediaAsset.findFirst({
         where: { id, ...(actor.role === 'ADMIN' ? {} : { uploadedById: actor.id, kind: 'AVATAR' }) },
         include: { _count: true },
       }))
+      if ((row.kind === 'LOGO' || row.kind === 'FAVICON') &&
+        (await tx.systemSetting.findUnique({ where: { key: row.kind } }))?.value === row.id) throw new ConflictException()
       if (row.kind === 'AVATAR' && row.uploadedById !== actor.id) throw new ConflictException()
       if (Object.values(row._count).some(Boolean) || row.storageKey.startsWith('preset/')) throw new ConflictException()
       return tx.mediaAsset.update({ where: { id }, data: { deletedAt: new Date() } })

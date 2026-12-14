@@ -84,17 +84,17 @@ class AdminPersonController {
   @Patch(':id')
   edit(@Current() actor: Principal, @Param('id') id: string, @Body() input: EditPerson) {
     checkPatch(input)
-    return this.store.write(actor, 'Person', 'update', tx => edit(tx, id, input))
+    return this.store.modify(actor, 'Person', 'update', id, tx => edit(tx, id, input))
   }
 
   @Delete(':id')
   remove(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Person', 'delete', tx => state(tx, id, 'delete'))
+    return this.store.modify(actor, 'Person', 'delete', id, tx => state(tx, id, 'delete'))
   }
 
   @Post(':id/restore') @Updated()
   restore(@Current() actor: Principal, @Param('id') id: string) {
-    return this.store.write(actor, 'Person', 'restore', tx => state(tx, id, 'restore'))
+    return this.store.modify(actor, 'Person', 'restore', id, tx => state(tx, id, 'restore'))
   }
 }
 

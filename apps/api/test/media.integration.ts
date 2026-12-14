@@ -177,6 +177,31 @@ test('atomic claim, duplicate job, retry after FFmpeg failure, cancellation and 
   assert.equal((await db.transcodeJob.findUniqueOrThrow({ where: { id: job.id } })).state, 'READY')
 })
 
+test('branding assets, references and video policy', async () => {
+  const configure = (data: object) => api.patch(base + '/admin/settings').set('Authorization', bearer).send(data)
+  const keys = ['LOGO', 'FAVICON', 'VIDEO'] as const
+  const previous = await db.systemSetting.findMany({ where: { key: { in: [...keys] } } })
+  try {
+    for (const kind of ['LOGO', 'FAVICON']) {
+      const { id } = (await upload(kind, image, 'brand.png', 'image/png').expect(201)).body
+      const path = '/media/artwork/' + id
+      await api.get(path).expect(404)
+      await configure({ [kind]: id }).expect(200)
+      await api.get(path).expect(200)
+      await api.delete(base + '/admin/media/' + id).set('Authorization', bearer).expect(409)
+      await configure({ [kind]: null }).expect(200)
+      await api.get(path).expect(404)
+    }
+    await configure({ VIDEO: { maxDurationSeconds: 1, maxUploadMiB: 512, autoplayNext: false } }).expect(200)
+    await video(feature).expect(400)
+  } finally {
+    await db.$transaction(async tx => {
+      await tx.systemSetting.deleteMany({ where: { key: { in: [...keys] } } })
+      for (const row of previous) if (row.value !== null) await tx.systemSetting.create({ data: { ...row, value: row.value } })
+    })
+  }
+})
+
 test('feature publication, source metadata and scoped viewer credentials', async () => {
   await adminPost('movies/' + featureMovie + '/publish').expect(200)
   await adminPost('episodes/' + feature + '/publish').expect(409)
@@ -199,6 +224,16 @@ test('feature publication, source metadata and scoped viewer credentials', async
   const mp4 = '/media/playback/' + feature + '/video.mp4'
   await api.get(mp4).set('Cookie', ticket).set('Range', 'bytes=-20').expect(206).expect('Content-Length', '20')
   await api.get(mp4).set('Cookie', ticket + 'x').expect(401)
+  const maintenance = (value: boolean) => api.patch(base + '/admin/settings').set('Authorization', bearer)
+    .send({ MAINTENANCE: value }).expect(200)
+  try {
+    await maintenance(true)
+    await api.get(mp4).set('Cookie', ticket).expect(503)
+    await play(feature).set('Authorization', user).expect(503)
+    await play(feature).set('Authorization', bearer).expect(200)
+  } finally {
+    await maintenance(false)
+  }
   await adminPost('episodes/' + feature + '/unpublish').expect(200)
   await api.get(mp4).set('Cookie', ticket).expect(404)
 })

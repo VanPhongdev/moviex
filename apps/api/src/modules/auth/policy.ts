@@ -1,3 +1,4 @@
+import { available } from '../../common/settings.js'
 import { createParamDecorator, ExecutionContext, ForbiddenException, Injectable, SetMetadata, UnauthorizedException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { Reflector } from '@nestjs/core'
@@ -10,6 +11,7 @@ import type { Role } from '../../generated/prisma/client.js'
 export const issuer = 'moviex-api'
 export const audience = 'moviex-web'
 export const lifetime = 600
+export const Viewing = () => SetMetadata('viewing', true)
 export const Public = () => SetMetadata('public', true)
 export const Roles = (...roles: Role[]) => SetMetadata('roles', roles)
 export const CookieOrigin = () => SetMetadata('cookieOrigin', true)
@@ -51,7 +53,7 @@ export class AccessStrategy extends PassportStrategy(Strategy) {
 
 @Injectable()
 export class AccessGuard extends AuthGuard('jwt') {
-  constructor(private readonly reflector: Reflector, private readonly config: ConfigService) {
+  constructor(private readonly reflector: Reflector, private readonly config: ConfigService, private readonly db: PrismaService) {
     super()
   }
 
@@ -60,6 +62,7 @@ export class AccessGuard extends AuthGuard('jwt') {
     const req = ctx.switchToHttp().getRequest<Request & { user: Principal }>()
     if (this.reflector.getAllAndOverride('cookieOrigin', handlers) &&
         req.headers.origin !== this.config.getOrThrow('WEB_ORIGIN')) throw new ForbiddenException()
+    if (this.reflector.getAllAndOverride('viewing', handlers)) await available(this.db.client)
     if (this.reflector.getAllAndOverride('public', handlers)) return true
     await super.canActivate(ctx)
     const roles = this.reflector.getAllAndOverride<Role[]>('roles', handlers)
