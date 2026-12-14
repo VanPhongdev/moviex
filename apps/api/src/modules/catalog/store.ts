@@ -30,13 +30,13 @@ export class CatalogStore {
   constructor(private readonly prisma: PrismaService) {}
   get db() { return this.prisma.client }
 
-  async write<T extends { id: string }>(actor: Principal, targetType: string, action: string,
+  async write<T extends { id: string }>(actor: Principal | { id: null }, targetType: string, action: string,
     run: (tx: Tx) => Promise<T>): Promise<T> {
     try {
       return await this.db.$transaction(async tx => {
         const result = await run(tx)
         await tx.auditLog.create({ data: {
-          actorId: actor.id, targetId: result.id, targetType, action: 'catalog.' + action,
+          actorId: actor.id, targetId: result.id, targetType, action: (actor.id ? 'catalog.' : 'sample.') + action,
         } })
         return result
       }, { isolationLevel: 'Serializable' })

@@ -1,10 +1,5 @@
 import { BadRequestException } from '@nestjs/common'
-import type { AssetKind, MediaState, Prisma } from '../../generated/prisma/client.js'
-
-export interface CatalogAssetPort {
-  upload(input: { actorId: string, kind: AssetKind, mime: string, bytes: AsyncIterable<Uint8Array> }):
-    Promise<{ id: string, state: MediaState }>
-}
+import type { AssetKind, Prisma } from '../../generated/prisma/client.js'
 
 export const artwork = { select: {
   id: true, kind: true, isPublic: true, state: true, deletedAt: true,
@@ -21,4 +16,10 @@ export async function checkAsset(tx: Prisma.TransactionClient, id: string | null
   if (!publicId(row, kind)) throw new BadRequestException()
 }
 
-export const pending = { availability: 'PENDING', playable: false } as const
+export const readySource = {
+  deletedAt: null, state: 'READY',
+  asset: { kind: 'VIDEO', isPublic: false, deletedAt: null, state: 'READY' },
+} as const
+export function availability(playable: boolean) {
+  return { availability: playable ? 'READY' : 'PENDING', playable }
+}

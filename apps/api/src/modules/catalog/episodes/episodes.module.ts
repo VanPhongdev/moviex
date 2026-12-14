@@ -21,6 +21,9 @@ async function edit(tx: Tx, id: string, input: EditEpisode) {
     where: { id, deletedAt: null, season: { deletedAt: null, movie: { deletedAt: null } } },
   }))
   if (row.kind === 'MOVIE' && (input.number !== undefined || input.durationSeconds !== undefined || input.title !== undefined)) throw new ConflictException()
+  if (input.durationSeconds !== undefined && await tx.videoSource.count({ where: { episodeId: id, state: 'READY', deletedAt: null } })) {
+    throw new ConflictException()
+  }
   await checkAsset(tx, input.thumbnailId, 'THUMBNAIL')
   return tx.episode.update({ where: { id }, data: { ...input, airDate: date(input.airDate) } })
 }
@@ -29,12 +32,15 @@ async function state(tx: Tx, id: string, action: 'delete' | 'restore' | 'publish
   const row = required(await tx.episode.findFirst({
     where: { id, season: { deletedAt: null, movie: { deletedAt: null } } },
   }))
-  if (row.kind === 'MOVIE' || Boolean(row.deletedAt) !== (action === 'restore')) throw new ConflictException()
+  if ((row.kind === 'MOVIE' && ['delete', 'restore'].includes(action)) || Boolean(row.deletedAt) !== (action === 'restore')) throw new ConflictException()
   const publish = action === 'publish'
   if (publish && !await tx.videoSource.findFirst({ where: {
     episodeId: id, deletedAt: null, state: 'READY', type: { in: ['MP4', 'HLS_MASTER'] },
     asset: { kind: 'VIDEO', isPublic: false, deletedAt: null, state: 'READY' },
   } })) throw new ConflictException()
+  if (row.kind === 'MOVIE') await tx.season.update({ where: { id: row.seasonId }, data: {
+    publishState: publish ? 'PUBLISHED' : 'DRAFT', publishedAt: publish ? new Date() : null,
+  } })
   return tx.episode.update({ where: { id }, data: {
     deletedAt: action === 'delete' ? new Date() : null,
     publishState: publish ? 'PUBLISHED' : 'DRAFT', publishedAt: publish ? row.publishedAt ?? new Date() : null,

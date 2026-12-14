@@ -33,7 +33,7 @@ export class UsersService {
     const name = avatars.find(key => 'preset/' + key === user.avatar?.storageKey)
     return {
       ...user, preferences: user.preferences ?? defaults,
-      avatar: name ? 'data:image/svg+xml;base64,' + preset(name).toString('base64') : null,
+      avatar: name ? 'data:image/svg+xml;base64,' + preset(name).toString('base64') : user.avatar ? '/api/v1/users/me/avatar' : null,
     }
   }
 
