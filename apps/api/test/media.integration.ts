@@ -91,6 +91,10 @@ after(async () => {
     const assets = await db.mediaAsset.findMany({ where: { uploadedById: ids } })
     await db.$transaction(async tx => {
       await tx.movieViewEvent.deleteMany({ where: { episodeId: episodes } })
+      await tx.watchHistory.deleteMany({ where: { episodeId: episodes } })
+      await tx.userNotification.deleteMany({ where: { userId: ids } })
+      await tx.notification.deleteMany({ where: { movieId: { in: [movie, featureMovie] } } })
+      await tx.bookmark.deleteMany({ where: { userId: ids } })
       await tx.transcodeJob.deleteMany({ where: { episodeId: episodes } })
       await tx.videoSource.deleteMany({ where: { episodeId: episodes } })
       await tx.subtitle.deleteMany({ where: { episodeId: episodes } })
@@ -268,6 +272,10 @@ test('published playback, protected files, view deduplication and session revoca
   assert.ok(renewed !== ticket)
   await file('360-00000.ts', renewed).expect(200)
   assert.equal((await view().expect(200)).body.counted, false)
+  const history = base + '/users/me/history'
+  await api.put(history + '/' + episode).set('Authorization', user).send({ revision: 0, seconds: 1 }).expect(200)
+  await api.delete(history).set('Authorization', user).expect(200)
+  assert.equal(await db.movieViewEvent.count({ where: { episodeId: episode } }), 1)
   await adminPost('movies/' + movie + '/unpublish').expect(200)
   for (const name of names) await file(name, ticket).expect(404)
   await adminPost('movies/' + movie + '/publish').expect(200)
@@ -276,6 +284,54 @@ test('published playback, protected files, view deduplication and session revoca
   await db.user.update({ where: { id: viewer }, data: { lockedAt: null } })
   await db.refreshSession.updateMany({ where: { userId: viewer }, data: { revokedAt: new Date() } })
   await file(names[0], ticket).expect(401)
+})
+
+test('progress revision, two devices, latest playable TV episode and release delivery', async () => {
+  const email = viewer + '@example.invalid'
+  async function login() {
+    return 'Bearer ' + (await api.post(base + '/auth/login').set('Origin', origin).send({ email, password }).expect(200)).body.accessToken
+  }
+  const a = await login(), b = await login()
+  const me = base + '/users/me'
+  const history = me + '/history'
+  const get = (path: string, auth = a) => api.get(path).set('Authorization', auth)
+  const save = (auth: string, id: string, revision: number, seconds: number) =>
+    api.put(history + '/' + id).set('Authorization', auth).send({ revision, seconds })
+  const start = (await get(history + '/' + episode).expect(200)).body
+  await save(a, episode, start.revision, -1).expect(400)
+  await save(a, episode, start.revision, start.durationSeconds + 1).expect(400)
+  await api.put(history + '/' + episode).set('Authorization', a)
+    .send({ seconds: 1, durationSeconds: 1000, revision: start.revision }).expect(400)
+  const race = await Promise.all([save(a, episode, start.revision, 1), save(b, episode, start.revision, 2)])
+  assert.deepEqual(race.map(r => r.status).sort(), [200, 409])
+  const winner = race.find(r => r.status === 200)!.body
+  const current = (await get(history + '/' + episode, b).expect(200)).body
+  assert.equal(current.resumeSeconds, winner.seconds)
+  assert.equal((await get(history, bearer).expect(200)).body.total, 0)
+  await api.delete(history + '/' + episode).set('Authorization', bearer).expect(200)
+  await save(b, episode, start.revision, 0).expect(409)
+  await api.put(me + '/bookmarks/' + movie).set('Authorization', a).expect(200)
+  await save(b, second, current.revision, 2).expect(404)
+  await adminPost('episodes/' + second + '/publish').expect(200)
+  await adminPost('episodes/' + second + '/publish').expect(200)
+  assert.equal((await get(me + '/notifications/unread-count')).body.unread, 1)
+  const next = (await save(b, second, current.revision, 2).expect(200)).body
+  const ongoing = (await get(me + '/continue-watching').expect(200)).body
+  assert.equal(ongoing.total, 1)
+  assert.equal(ongoing.items[0].episodeId, second)
+  assert.equal((await get(history + '?kind=TV_SERIES&sort=oldest&q=' + movie).expect(200)).body.items[0].episodeId, episode)
+  const end = (await save(a, second, next.revision, next.durationSeconds).expect(200)).body
+  assert.equal(end.completed, true)
+  assert.equal(end.resumeSeconds, 0)
+  assert.equal((await get(me + '/continue-watching')).body.total, 0)
+  assert.equal((await get(history + '?status=completed')).body.total, 1)
+  await save(a, second, end.revision, 0).expect(200)
+  const one = (await api.delete(history + '/' + second).set('Authorization', b).expect(200)).body
+  assert.equal(one.deleted, 1)
+  await save(a, second, one.revision - 1, 1).expect(409)
+  await api.delete(history).set('Authorization', a).expect(200)
+  await save(b, episode, one.revision, 2).expect(409)
+  assert.equal((await get(history, b)).body.total, 0)
 })
 
 const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'

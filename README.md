@@ -157,6 +157,28 @@ npm run dev
 
 Hai tập mẫu `demo-movie-0-episode-0` và `demo-movie-1-episode-1` dùng clip FFmpeg tự tạo. Gọi POST /api/v1/episodes/:id/playback bằng Bearer qua cùng host với web rồi dùng cookie HttpOnly để tải video. Không lưu token trong URL. Bộ test riêng dùng MySQL test và Chrome headless (CHROME_PATH nếu cần). Tệp media và công cụ portable nằm trong storage, không đi cùng Git.
 
+## Thử API cá nhân hóa
+
+Khi cập nhật từ nhánh media, dừng API rồi chạy từ root trên PowerShell, Linux hoặc macOS
+
+```sh
+npm run db:generate
+npm run db:migrate
+npm run test:db
+npm run test:media
+npm run dev
+```
+
+Không có dependency hoặc biến môi trường mới. Trên database mới, chạy seed và tạo clip theo [hướng dẫn media](docs/MEDIA_LOCAL.md) trước khi thử lưu tiến độ. Không cần reset DB. Bộ test tạo dữ liệu riêng trên moviex_test.
+
+Trong [Swagger](http://127.0.0.1:3000/api/docs), dùng Authorize với access token của tài khoản đã xác minh. Có thể đăng nhập bằng POST /api/v1/auth/login qua cùng origin của web. Không đưa token vào URL, Git hoặc localStorage.
+
+1. PUT /api/v1/users/me/bookmarks/demo-movie-1 rồi GET /api/v1/users/me/bookmarks để kiểm tra danh sách yêu thích. PUT lặp lại vẫn chỉ có một phim.
+2. GET /api/v1/users/me/history/demo-movie-1-episode-1 và lấy revision. PUT cùng đường dẫn với seconds và revision vừa đọc. Kiểm tra GET /api/v1/users/me/continue-watching từ phiên khác của cùng tài khoản.
+3. GET /api/v1/users/me/recommendations, /api/v1/users/me/stats và /api/v1/users/me/notifications. Kiểm tra tùy chọn nhận thông báo trong GET /api/v1/users/me.
+
+Xem [API và ví dụ](docs/API_CONTRACT.md#cá-nhân-hóa-và-tương-tác) cho điểm, bình luận, báo cáo, hộp thông báo và xử lý 409 khi tiến độ thay đổi. Giai đoạn này chỉ triển khai backend. Chưa có màn hình cá nhân hóa, kiểm duyệt hoặc lập lịch gửi thông báo quản trị.
+
 ## Thay đổi schema
 
 1. Cập nhật schema.prisma và bật SHADOW_DATABASE_URL trỏ riêng vào moviex_shadow. Prisma có thể làm sạch shadow, không lưu dữ liệu cần giữ ở đó.

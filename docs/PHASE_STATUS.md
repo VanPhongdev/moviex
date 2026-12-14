@@ -1,3 +1,20 @@
+# 06 · Cá nhân hóa, tương tác và thông báo
+
+14/12/2026 · `feature/user-activity` từ main `3746cde` đã merge bước 05 · **PASS trong phạm vi backend local**.
+
+| Tiêu chí | Kết quả | Kiểm chứng |
+|---|---|---|
+| Tiền đề và MySQL | PASS | npm run db:validate, db:generate, db:docs, db:test:migrate, db:migrate, db:status, db:drift. Ba migration trên moviex_dev và moviex_test, không drift. 31 bảng nghiệp vụ và 51 khóa ngoại. Không reset DB |
+| Bookmark và đề xuất | PASS | Supertest ghi đồng thời, thêm/gỡ lặp, phiên đăng nhập thứ hai, lọc và sắp xếp, ẩn phim nháp và phim ngừng công khai. Kiểm tra thứ tự trending khi chưa có dữ liệu, ưu tiên thể loại và xử lý điểm thấp |
+| Tiến độ và lượt xem | PASS | Hai phiên cùng revision cho một 200 và một 409. Từ chối số giây âm, vượt thời lượng hoặc tự gửi duration. Chọn đúng tập mới nhất trong phim bộ, xem lại từ đầu, xóa một hoặc tất cả và từ chối ghi cũ sau xóa. Lượt xem giữ nguyên khi xóa lịch sử. Hồi quy chống trùng view sau refresh |
+| Điểm, bình luận, báo cáo | PASS | Kiểm tra điểm 1–10, khóa ghép, cập nhật, xóa và trung bình thật trên catalog. Từ chối sửa/xóa khác chủ, trả lời khác phim, HTML và trường kiểm duyệt. Ẩn cả nhánh khi ẩn bình luận gốc. Gửi hai report đồng thời nhận 201 và 409, xem trạng thái đúng chủ. Giới hạn tần suất trả 429 |
+| Thông báo cá nhân | PASS | Kiểm tra publish phim và tập, reply, tắt nhận theo tùy chọn, chống gửi lặp, đọc một hoặc tất cả, số chưa đọc, kiểm tra quyền ID và hai người nhận cùng thông báo nhưng xóa độc lập |
+| Hợp đồng, xác thực và hồi quy | PASS | Kiểm tra Swagger, Guest, khóa tài khoản và quyền từng người. npm run lint, npm run typecheck, npm run build đều đạt. npm test đạt 13 Jest, 6 HTTP, 3 Vitest. npm run test:db đạt 21/21 gồm 6 activity, 6 auth, 5 catalog, 4 DB. npm run test:media đạt 7/7 với FFmpeg và Chrome thật. Tổng 50 kiểm thử, không bỏ qua |
+
+Mã chính trong `apps/api/src/modules/activity/`, tích hợp catalog và Nest bootstrap. Migration `20261214000200_activity` bổ sung phiên bản lịch sử và hai chỉ mục tra cứu báo cáo. Kiểm thử ở `apps/api/test/activity.integration.ts` và `media.integration.ts`. Cập nhật README, [contract](API_CONTRACT.md#cá-nhân-hóa-và-tương-tác), [quyết định](DECISIONS.md), ERD, từ điển dữ liệu và tài liệu phạm vi.
+
+Không có blocker local, dependency hoặc biến môi trường mới. Chưa đo tải phân phối thông báo lớn. Phiên bản lịch sử dùng chung trên tài khoản, nên ghi song song khác tập cũng có thể trả 409. Quy tắc cache và autosave dành cho frontend, chưa dựng UI. Chưa triển khai kiểm duyệt Admin, xử lý report hoặc lập lịch gửi thông báo. Chủ repo kiểm tra và merge thủ công khi chấp thuận. Dừng trước bước 07.
+
 # 05 · Upload, chuyển mã và phát media
 
 14/12/2026 · `feature/media-streaming` từ main `1e9efb9` đã merge catalog · **PASS cho backend và kiểm thử trình duyệt local**.

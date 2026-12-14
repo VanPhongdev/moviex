@@ -133,6 +133,7 @@ enum RequestState {
 }
 
 model User {
+  historyRevision  Int                      @default(0) @db.UnsignedInt
   id               String                   @id @default(cuid()) @db.VarChar(36)
   email            String                   @unique @db.VarChar(254)
   passwordHash     String
@@ -477,6 +478,7 @@ model Bookmark {
 }
 
 model WatchHistory {
+  revision        Int      @default(0) @db.UnsignedInt
   userId          String   @db.VarChar(36)
   user            User     @relation("WatchHistory_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   episodeId       String   @db.VarChar(36)
@@ -543,6 +545,7 @@ model CommentReport {
 
   @@index([state, createdAt])
   @@index([assigneeId, state])
+  @@index([reporterId, commentId, type, state])
 }
 
 model MovieReport {
@@ -562,6 +565,7 @@ model MovieReport {
 
   @@index([state, createdAt])
   @@index([assigneeId, state])
+  @@index([reporterId, movieId, type, state])
 }
 
 model Banner {
