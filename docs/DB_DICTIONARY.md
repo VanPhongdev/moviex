@@ -48,6 +48,7 @@ CHECK trong migration yêu cầu điểm 1–10, IMDb 0–10, thời lượng d�
 
 | Trường | Kiểu | Thuộc tính |
 |---|---|---|
+| historyRevision | Int | @default(0) @db.UnsignedInt |
 | id | String | @id @default(cuid()) @db.VarChar(36) |
 | email | String | @unique @db.VarChar(254) |
 | passwordHash | String |  |
@@ -423,6 +424,7 @@ CHECK trong migration yêu cầu điểm 1–10, IMDb 0–10, thời lượng d�
 
 | Trường | Kiểu | Thuộc tính |
 |---|---|---|
+| revision | Int | @default(0) @db.UnsignedInt |
 | userId | String | @db.VarChar(36) |
 | episodeId | String | @db.VarChar(36) |
 | seconds | Int |  |
@@ -508,6 +510,8 @@ CHECK trong migration yêu cầu điểm 1–10, IMDb 0–10, thời lượng d�
 
 - @@index([assigneeId, state])
 
+- @@index([reporterId, commentId, type, state])
+
 ## MovieReport
 
 | Trường | Kiểu | Thuộc tính |
@@ -532,6 +536,8 @@ CHECK trong migration yêu cầu điểm 1–10, IMDb 0–10, thời lượng d�
 - @@index([state, createdAt])
 
 - @@index([assigneeId, state])
+
+- @@index([reporterId, movieId, type, state])
 
 ## Banner
 

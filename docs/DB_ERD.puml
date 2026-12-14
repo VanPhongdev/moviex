@@ -3,6 +3,7 @@ hide circle
 skinparam linetype ortho
 left to right direction
 entity User {
+  * historyRevision : Int
   * id : String
   * email : String
   * passwordHash : String
@@ -205,6 +206,7 @@ entity Bookmark {
   * createdAt : DateTime
 }
 entity WatchHistory {
+  * revision : Int
   * userId : String
   * episodeId : String
   * seconds : Int
