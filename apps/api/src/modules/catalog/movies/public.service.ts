@@ -1,12 +1,15 @@
 import { BadRequestException, Injectable } from '@nestjs/common'
 import type { Prisma } from '../../../generated/prisma/client.js'
 import { CatalogStore, pageOf, required, visible } from '../store.js'
-import { artwork, pending, publicId } from '../media.js'
+import { artwork, availability, readySource, publicId } from '../media.js'
 import type { Browse } from '../catalog.dto.js'
 import { ranking, type Feed, type Rank } from './ranking.js'
 
 const label = { id: true, name: true, slug: true }
 const card = {
+  _count: { select: { seasons: { where: { ...visible, episodes: { some: {
+    ...visible, sources: { some: { ...readySource, type: 'MP4' } },
+  } } } } } },
   id: true, slug: true, title: true, originalTitle: true, kind: true, releaseYear: true, releaseDate: true,
   durationSeconds: true, language: true, ageRating: true, quality: true, releaseStatus: true,
   featured: true, publishedAt: true, poster: artwork, backdrop: artwork,
@@ -15,20 +18,21 @@ const card = {
 } as const satisfies Prisma.MovieSelect
 
 function serialize(row: Prisma.MovieGetPayload<{ select: typeof card }>) {
-  const { poster, backdrop, genres, countries, releaseDate, ...movie } = row
+  const { poster, backdrop, genres, countries, releaseDate, _count, ...movie } = row
   return {
-    ...movie, ...pending, releaseDate: releaseDate?.toISOString().slice(0, 10) ?? null,
+    ...movie, ...availability(_count.seasons > 0), releaseDate: releaseDate?.toISOString().slice(0, 10) ?? null,
     genres: genres.map(x => x.genre), countries: countries.map(x => x.country),
     posterId: publicId(poster, 'POSTER'), backdropId: publicId(backdrop, 'BACKDROP'),
   }
 }
 
 export const episodeSelect = {
+  _count: { select: { sources: { where: { ...readySource, type: 'MP4' } } } },
   id: true, number: true, title: true, synopsis: true, durationSeconds: true, airDate: true, thumbnail: artwork,
 } as const
 export function episodeInfo(row: Prisma.EpisodeGetPayload<{ select: typeof episodeSelect }>) {
-  const { thumbnail, airDate, ...episode } = row
-  return { ...episode, ...pending, thumbnailId: publicId(thumbnail, 'THUMBNAIL'), airDate: airDate?.toISOString().slice(0, 10) ?? null }
+  const { thumbnail, airDate, _count, ...episode } = row
+  return { ...episode, ...availability(_count.sources > 0), thumbnailId: publicId(thumbnail, 'THUMBNAIL'), airDate: airDate?.toISOString().slice(0, 10) ?? null }
 }
 export const seasonSelect = {
   id: true, title: true, number: true,

@@ -9,6 +9,7 @@ import { AuthModule } from './modules/auth/auth.module.js'
 import { Roles } from './modules/auth/policy.js'
 import { UsersModule } from './modules/users/users.module.js'
 import { CatalogModule } from './modules/catalog/catalog.module.js'
+import { MediaModule } from './modules/media/media.module.js'
 import { HealthModule } from './modules/health/health.module.js'
 
 @Controller('test/admin')
@@ -22,14 +23,14 @@ class AdminProbe {
   imports: [ConfigModule.forRoot({
     isGlobal: true, validate: runtimeEnv,
     envFilePath: process.env.NODE_ENV === 'test' ? '.env.test' : '.env',
-  }), HealthModule, AuthModule, UsersModule, CatalogModule],
+  }), HealthModule, AuthModule, UsersModule, CatalogModule, MediaModule],
 })
 class AppModule {}
 
 export async function createApp() {
   const app = await NestFactory.create(AppModule, { abortOnError: false })
   app.use(requestContext)
-  app.setGlobalPrefix('api/v1')
+  app.setGlobalPrefix('api/v1', { exclude: ['media/*path'] })
   app.enableCors({
     origin: [app.get(ConfigService).getOrThrow<string>('WEB_ORIGIN')],
     credentials: true, exposedHeaders: ['X-Request-Id'],
@@ -40,6 +41,7 @@ export async function createApp() {
   }))
   app.useGlobalFilters(new ErrorFilter())
   const config = new DocumentBuilder().setTitle('MovieX local').setVersion('1')
+    .addCookieAuth('moviex_play', { type: 'apiKey', in: 'cookie' }, 'playback')
     .addBearerAuth().addCookieAuth('moviex_refresh', { type: 'apiKey', in: 'cookie' }, 'refresh').build()
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config))
   await app.init()

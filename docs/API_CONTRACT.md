@@ -1,6 +1,6 @@
 # Hợp đồng HTTP MovieX
 
-## Đã triển khai · 01–04
+## Đã triển khai · 01–05
 
 Base local `http://127.0.0.1:3000/api/v1`. Vite chuyển tiếp nguyên đường dẫn.
 OpenAPI sinh từ controller và DTO tại [JSON](http://127.0.0.1:3000/api/docs-json), [Swagger UI](http://127.0.0.1:3000/api/docs). Đây là nguồn đối chiếu khi chạy.
@@ -36,7 +36,7 @@ Base `/api/v1`. Gửi JSON với Content-Type application/json. DTO từ chối 
 | DELETE /users/me/sessions/:id | B | UUID phiên trong URL | 204, 404 nếu không thuộc tài khoản hoặc đã thu hồi |
 | GET /test/admin | B ADMIN, chỉ NODE_ENV=test | Không | 204 Admin, 403 User, 401 Guest. Ngoài test trả 404 |
 
-- Profile có id, email, displayName, role, verifiedAt, avatar (data URI hoặc null), preferences. Phiên có id ổn định theo family, current, createdAt của lần cấp hiện tại, expiresAt, lastUsedAt. Không gửi hash hoặc thông tin tài khoản khác.
+- Profile có id, email, displayName, role, verifiedAt, avatar (data URI, URL riêng cần Bearer hoặc null), preferences. Phiên có id ổn định theo family, current, createdAt của lần cấp hiện tại, expiresAt, lastUsedAt. Không gửi hash hoặc thông tin tài khoản khác.
 - Email trim và viết thường, tối đa 254 ký tự. Tên trim, 1–80 ký tự. Mật khẩu tối thiểu 12 ký tự, tối đa 72 byte UTF-8, không toàn khoảng trắng hoặc chứa NUL. Token thư dạng base64url 43 ký tự. Xác minh trong 60 phút, reset trong 15 phút. Yêu cầu gửi lại trong 60 giây không tạo thư mới.
 - Access có expiresIn 600 giây. Refresh chỉ ở cookie host-only HttpOnly SameSite=Strict, Path=/api/v1/auth, không Secure trên HTTP local, hạn tuyệt đối 30 ngày. Dùng cùng host qua Vite, credentials include. Mỗi refresh thay cookie và vô hiệu access cũ. Chỉ gửi một refresh tại một thời điểm, kể cả giữa các tab. Replay thu hồi toàn bộ family. Không lưu token trong localStorage.
 - Thiếu hoặc sai Origin trên O trả 403. Các đường auth giới hạn 12 lần/phút/IP/route, refresh 30. Vượt ngưỡng trả 429. Không truyền token bằng query string. Dùng fragment trên web, POST token trong body. OpenAPI trên dev không có route kiểm thử Admin.
@@ -68,7 +68,7 @@ Danh sách nhận page 1–1000000 và limit 1–100. Mặc định là 1 và 20
 
 - /movies, search, featured, latest và trending nhận q dài 1–100 ký tự sau trim (tên phim, tên gốc, diễn viên hoặc đạo diễn), genre và country (tối đa 20 slug cách nhau bằng dấu phẩy, khớp bất kỳ trong nhóm), year, kind (MOVIE, TV_SERIES), releaseStatus (UPCOMING, ONGOING, COMPLETED), quality (SD, HD, FHD, UHD, 4K, 480p, 720p, 1080p, 2160p). Các nhóm kết hợp bằng AND.
 - sort mặc định latest theo publishedAt DESC, id DESC. popular ưu tiên số sự kiện xem từ trước tới nay. rating ưu tiên điểm trung bình rồi số đánh giá chưa xóa, giảm dần. Mọi trường hợp hòa dùng thứ tự latest. Hai route latest và trending cố định thứ tự riêng. Nếu chưa có lượt xem, trending trả thứ tự latest.
-- Mỗi phim có id, slug, title, originalTitle, kind, releaseYear, releaseDate, durationSeconds, language, ageRating, quality, releaseStatus, featured, publishedAt, genres và countries (id, name, slug), posterId, backdropId, ratingCount và ratingAverage (null nếu chưa có điểm). Danh sách thêm views theo cửa sổ tương ứng. Phim và tập trả `{"availability":"PENDING","playable":false}` trong metadata. ID ảnh/trailer thiếu hoặc không hợp lệ trả null. Phim lẻ ẩn mùa kỹ thuật, feature là null nếu tập chưa công khai.
+- Mỗi phim có id, slug, title, originalTitle, kind, releaseYear, releaseDate, durationSeconds, language, ageRating, quality, releaseStatus, featured, publishedAt, genres và countries (id, name, slug), posterId, backdropId, ratingCount và ratingAverage (null nếu chưa có điểm). Danh sách thêm views theo cửa sổ tương ứng. Phim có ít nhất một tập công khai với MP4 READY trả `{"availability":"READY","playable":true}`, còn lại PENDING và false. ID ảnh/trailer thiếu hoặc không hợp lệ trả null. Phim lẻ ẩn mùa kỹ thuật, feature là null nếu tập chưa công khai.
 
 ### Quản trị nội dung
 
@@ -103,6 +103,32 @@ Ví dụ POST /admin/movies tạo bản nháp hư cấu
 - Banner ví dụ `{"movieId":"demo-movie-0","title":"Phim trong tuần","position":0,"enabled":true,"activeFrom":"2026-12-01T00:00:00Z","activeTo":null}`. Tùy chọn description, assetId. Phải trỏ tới phim công khai. Ẩn hoặc xóa phim sẽ tắt banner liên quan.
 - PATCH phải có trường hợp lệ. 400 cho input sai, asset sai loại hoặc quan hệ không hợp lệ, 401 thiếu xác thực, 403 thiếu quyền, 404 thiếu bản ghi hoặc cha, 409 trùng slug/số, trạng thái xung đột hoặc còn tham chiếu. Chỉ nhận ID asset công khai READY đúng loại, không nhận URL.
 
+## Media và phát video
+
+Base /api/v1 trừ đường dẫn bắt đầu /media. Upload dùng multipart/form-data, trường file duy nhất. Xem [giới hạn và cách chạy](MEDIA_LOCAL.md). Các route /admin yêu cầu Bearer ADMIN. Các route /users và /episodes yêu cầu Bearer của tài khoản đã xác minh.
+
+| Phương thức và đường dẫn | Đầu vào và kết quả |
+|---|---|
+| POST /admin/media?kind=VIDEO&episodeId=:id | MP4, 201 id input và job gồm id, episodeId, inputId, state, attempts, progress 0–100, probe (duration, width, height, codec, audio), startedAt, finishedAt, errorCode. Cùng tập và checksum trả lại job |
+| POST /admin/media?kind=:kind | POSTER, BACKDROP, PORTRAIT, THUMBNAIL, BANNER, TRAILER hoặc SUBTITLE. 201 id, kind, state |
+| GET /admin/media | page, limit. Tài nguyên nội dung, sizeBytes chuỗi, references, không trả storageKey |
+| DELETE /admin/media/:id | 200 id, 409 còn tham chiếu |
+| GET /admin/media/metrics | jobs theo state, readySources gồm các variant, readyEpisodes kể cả nháp |
+| GET /admin/jobs/:id, POST /admin/jobs/:id/{retry,cancel} | 200 trạng thái job. Hành động không hợp lệ trả 409 |
+| GET /admin/episodes/:id/sources | Tập, thumbnailId, durationSeconds, sources, subtitles và jobs. Tự gắn nguồn qua job, cấm sửa thời lượng khi đã có nguồn. PATCH /admin/episodes/:id với thumbnailId để đổi ảnh |
+| PUT /admin/episodes/:id/subtitles | `{"assetId":"id-vtt","language":"vi","label":"Tiếng Việt"}`, 200 track. Thay theo cặp language, label |
+| DELETE /admin/episodes/:id/subtitles/:track | Gỡ liên kết theo ID track trong tập, 200 |
+| POST, GET /users/me/avatar | 201 upload và gắn ảnh hoặc 200 tải ảnh PNG của mình. PUT vẫn chọn ảnh mẫu |
+| DELETE /users/me/avatar/:id | 200 xóa avatar đã upload của mình, 404 nếu không sở hữu |
+| GET /media/artwork/:id, /media/trailers/:id | Ảnh PNG hoặc MP4 công khai đang gắn với đối tượng hiển thị, còn lại 404 |
+| POST /episodes/:id/playback | 200 episodeId, durationSeconds, expiresIn, sources, subtitles. Query preview=true chỉ cho Admin, mặc định false. Không có nguồn hợp lệ hoặc bị ẩn trả 404 |
+| GET, HEAD /media/playback/:id/:file | Cookie moviex_play. video.mp4, master.m3u8, :height.m3u8, :height-00000.ts hoặc :track.vtt. 401 khi thiếu/sai ticket hoặc phiên hết hiệu lực. 404 nếu file ngoài danh sách hoặc mất quyền công khai |
+| POST /media/playback/:id/view | Cookie cùng Origin hợp lệ, không body. 200 `{"counted":true}` hoặc false nếu đã tính trong cùng cửa sổ. 403 preview hoặc Origin sai, 409 chưa đủ thời gian |
+
+Ví dụ một phần tử sources là `{"type":"HLS_MASTER","height":null,"bitrate":null,"url":"/media/playback/demo-movie-0-episode-0/master.m3u8"}`. MP4 và HLS_VARIANT có height thực, bitrate variant tính bằng bit/s. Phụ đề trả language, label và url. Không nhúng ticket trong JSON hoặc URL. Cấp lại playback trước 900 giây để gia hạn cookie HttpOnly SameSite=Strict theo đường dẫn tập. Phiên đăng nhập được kiểm tra lại cho từng file sau refresh, khóa và revoke. Cache-Control private, no-store.
+
+MP4 hỗ trợ một Range bytes gồm đầu-cuối, đầu- hoặc -đuôi. 206 kèm Content-Range, Content-Length và Accept-Ranges. Sai hoặc nhiều khoảng trả 416 với `bytes */size`. HEAD không body. Kiểu HLS application/vnd.apple.mpegurl, segment video/mp2t và phụ đề text/vtt. Upload sai trả 400, quá lớn 413, thiếu executable hoặc dung lượng khi tiếp nhận trả 503. Lỗi xử lý nền xem state và errorCode.
+
 ## Quy ước chung
 
 ID trả về dưới dạng chuỗi, kể cả khóa số lớn. Thời điểm UTC ISO 8601 kết thúc Z, ngày lịch YYYY-MM-DD. Hiển thị Asia/Ho_Chi_Minh. Khoảng thống kê [from,to).
@@ -114,9 +140,7 @@ Các nhóm dưới đây mô tả hợp đồng sơ bộ. CRUD gồm GET danh s�
 
 | Bước | Quyền | Phương thức và tài nguyên |
 |---|---|---|
-| 05 | Admin | POST /admin/media, GET /admin/jobs/:id, POST /admin/jobs/:id/cancel, PUT /admin/episodes/:id/{sources,subtitles} |
-| 05 | Public / đã xác minh | GET /media/artwork/:id và /media/trailers/:id công khai hợp lệ. POST /episodes/:id/playback, GET hoặc HEAD /media/playback/:id/* có quyền, MP4 Range 206/416, HLS và VTT |
-| 06 | User | GET /me/{bookmarks,history,recommendations}, PUT/DELETE /me/bookmarks/:movieId, PUT/DELETE /me/history/:episodeId, DELETE /me/history, POST /episodes/:id/views |
+| 06 | User | GET /me/{bookmarks,history,recommendations}, PUT/DELETE /me/bookmarks/:movieId, PUT/DELETE /me/history/:episodeId, DELETE /me/history |
 | 06 | User | PUT/DELETE /movies/:id/rating, GET/POST /movies/:id/comments, PATCH/DELETE /comments/:id, POST /reports |
 | 07 | User | GET /me/notifications, PATCH /me/notifications/:id, POST /me/notifications/read-all, DELETE /me/notifications/:id, PATCH /me/preferences |
 | 07 | Admin | GET/PATCH /admin/{users,comments,ratings,reports} theo danh sách/ID, POST /admin/users/:id/revoke, CRUD /admin/notifications, POST /admin/notifications/:id/{send,schedule,cancel} |

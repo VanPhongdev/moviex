@@ -191,6 +191,8 @@ entity TranscodeJob {
   * inputId : String
   * state : MediaState
   * attempts : Int
+  * progress : Int
+  probe : Json
   startedAt : DateTime
   finishedAt : DateTime
   errorCode : String

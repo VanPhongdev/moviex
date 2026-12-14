@@ -33,7 +33,7 @@ export class ProfileDto {
   @ApiProperty() displayName!: string
   @ApiProperty({ enum: ['USER', 'ADMIN'] }) role!: string
   @ApiProperty({ type: String, format: 'date-time' }) verifiedAt!: Date
-  @ApiProperty({ type: String, nullable: true, description: 'Ảnh mẫu dạng data URI' }) avatar!: string | null
+  @ApiProperty({ type: String, nullable: true, description: 'Data URI mẫu hoặc URL ảnh riêng cần Bearer' }) avatar!: string | null
   @ApiProperty({ type: PreferencesDto }) preferences!: PreferencesDto
 }
 

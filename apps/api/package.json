@@ -2,6 +2,8 @@
   "name": "@moviex/api",
   "private": true,
   "scripts": {
+    "media:sample": "tsc && node dist/scripts/media-sample.js",
+    "test:media": "npm run db:test:migrate && tsc && node --test dist/test/media.integration.js",
     "auth:keys": "node scripts/init-secrets.mjs",
     "mail:copy": "tsx scripts/copy-mail.ts",
     "dev": "nodemon --watch src --ext ts --exec \"npm run build && node dist/main.js\"",
@@ -24,8 +26,10 @@
     "@types/jest": "30.0.0",
     "@types/passport-jwt": "4.0.2",
     "@types/supertest": "6.0.3",
+    "hls.js": "1.7.5",
     "jest": "30.5.2",
     "nodemon": "3.1.14",
+    "playwright-core": "1.66.0",
     "prisma": "7.10.1",
     "supertest": "7.3.2",
     "tsx": "4.23.16"

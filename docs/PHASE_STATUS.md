@@ -1,3 +1,24 @@
+# 05 · Upload, chuyển mã và phát media
+
+14/12/2026 · `feature/media-streaming` từ main `1e9efb9` đã merge catalog · **PASS cho backend và kiểm thử trình duyệt local**.
+
+| Tiêu chí | Kết quả | Bằng chứng |
+|---|---|---|
+| Tiền đề và migration | PASS | FFmpeg, FFprobe 9.1 portable trong storage/tools, ZIP đối chiếu SHA-256. npm run db:validate, db:generate, db:docs, db:test:migrate, db:migrate, db:status, db:drift. Hai migration trên MySQL dev/test, không drift, không reset |
+| Clip, MP4, HLS và VTT | PASS | npm run media:sample chạy lại giữ cùng hai job. demo-movie-0-episode-0 và demo-movie-1-episode-1 đều READY, PUBLISHED, 8 giây. FFprobe kiểm tra trực tiếp cả hai MP4 640×360 và segment 640×360, 426×240, 256×144, cùng H.264/AAC |
+| Upload, storage, worker | PASS | Test file giả, MIME sai, vượt giới hạn, VTT có thẻ, avatar theo chủ, artwork và trailer của draft, xóa asset đang dùng, traversal và junction. Kiểm tra chống trùng, tranh chấp claim, khôi phục job quá hạn, hủy, retry, thiếu executable và chặn publish sớm |
+| Quyền phát | PASS | Supertest kiểm tra Guest, preview Admin, ticket giả hoặc sai tập, khóa, revoke, unpublish, HEAD, 206, 416, playlist, các segment, phụ đề, lượt xem không trùng và trạng thái phim lẻ. Kiểm tra Swagger và hai phim dev qua Nest trên cổng tạm, MP4 không cookie trả 401 |
+| Trình duyệt | PASS | npm run test:media đạt 6/6 trên moviex_test. Chrome headless phát MP4 native và HLS.js qua Nest thật, kiểm tra currentTime tăng và có chiều rộng video. Không bỏ qua test Chrome |
+| Phân tích tĩnh và hồi quy | PASS | npm run lint, npm run typecheck, npm run build. npm test đạt 13 Jest, 6 HTTP, 3 Vitest. npm run test:db đạt 15/15 gồm auth, catalog, MySQL. Tổng cộng 43 kiểm thử tính cả media |
+
+Lần chạy media đầu hoàn thành các assertion nhưng tiến trình giữ timer sau lỗi spawn. Đã dừng tiến trình test sau khi dọn fixture, sửa dọn timer ở cả error và close, chạy lại thành công với exit code 0. Lần cuối kiểm tra thêm đồng bộ trạng thái input khi cạn số lần thử, xoay refresh token rồi tải playlist bằng ticket cũ, cấp ticket mới và tải segment, chống ghi trùng lượt sau refresh.
+
+Mã chính ở `apps/api/src/modules/media/`, `apps/api/scripts/media-sample.ts`, `apps/api/test/media.integration.ts` và migration `transcode_metadata`. Cập nhật bootstrap, catalog, avatar, ví dụ env, lockfile, [API](API_CONTRACT.md), [quyết định](DECISIONS.md), README và [hướng dẫn media](MEDIA_LOCAL.md).
+
+Không có blocker local. Chưa có Player React, lịch sử xem, chọn nhiều audio, DRM hoặc đo tải video dài. Ticket nằm trong RAM, cần cấp lại khi restart. Chưa thử mất điện thật, kiểm tra phục hồi bằng job có heartbeat quá hạn trên MySQL test. Dọn tệp không tham chiếu sau sự cố theo hướng dẫn media.
+
+Chủ repo kiểm tra và merge thủ công khi chấp thuận. Trên máy mới cần cài công cụ media, migrate và chạy media:sample sau seed. Không đưa binary, thư mục storage hoặc .env thật lên Git. Dừng trước giai đoạn 06.
+
 # 04 · Backend danh mục phim và quản trị nội dung
 
 14/12/2026 · `feature/movie-catalog` từ main `d1e861e` đã merge Auth · **PASS trong phạm vi backend local**.

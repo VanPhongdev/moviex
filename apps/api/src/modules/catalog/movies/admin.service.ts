@@ -85,6 +85,9 @@ export class MovieAdmin {
     return this.store.write(actor, 'Movie', 'update', async tx => {
       const movie = required(await tx.movie.findFirst({ where: { id, deletedAt: null } }))
       await validate(tx, input, movie)
+      if (movie.kind === 'MOVIE' && input.durationSeconds !== undefined && await tx.videoSource.count({
+        where: { episode: { season: { movieId: id } }, state: 'READY', deletedAt: null },
+      })) throw new ConflictException()
       const { genreIds, countryIds, credits, releaseDate, ...data } = input
       await relationships(tx, id, { genreIds, countryIds, credits })
       if (movie.kind === 'MOVIE' && (input.title !== undefined || input.durationSeconds !== undefined)) {
