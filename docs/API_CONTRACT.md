@@ -1,6 +1,6 @@
 # Hợp đồng HTTP MovieX
 
-## Đã triển khai · 01–06
+## Đã triển khai · 01–07
 
 Base local `http://127.0.0.1:3000/api/v1`. Vite chuyển tiếp nguyên đường dẫn.
 OpenAPI sinh từ controller và DTO tại [JSON](http://127.0.0.1:3000/api/docs-json), [Swagger UI](http://127.0.0.1:3000/api/docs). Đây là nguồn đối chiếu khi chạy.
@@ -110,7 +110,7 @@ Base /api/v1 trừ đường dẫn bắt đầu /media. Upload dùng multipart/f
 | Phương thức và đường dẫn | Đầu vào và kết quả |
 |---|---|
 | POST /admin/media?kind=VIDEO&episodeId=:id | MP4, 201 id input và job gồm id, episodeId, inputId, state, attempts, progress 0–100, probe (duration, width, height, codec, audio), startedAt, finishedAt, errorCode. Cùng tập và checksum trả lại job |
-| POST /admin/media?kind=:kind | POSTER, BACKDROP, PORTRAIT, THUMBNAIL, BANNER, TRAILER hoặc SUBTITLE. 201 id, kind, state |
+| POST /admin/media?kind=:kind | POSTER, BACKDROP, PORTRAIT, THUMBNAIL, BANNER, LOGO, FAVICON, TRAILER hoặc SUBTITLE. 201 id, kind, state |
 | GET /admin/media | page, limit. Tài nguyên nội dung, sizeBytes chuỗi, references, không trả storageKey |
 | DELETE /admin/media/:id | 200 id, 409 còn tham chiếu |
 | GET /admin/media/metrics | jobs theo state, readySources gồm các variant, readyEpisodes kể cả nháp |
@@ -200,12 +200,54 @@ Response có Cache-Control no-store. Web dùng cache RAM riêng theo userId, phi
 ID trả về dưới dạng chuỗi, kể cả khóa số lớn. Thời điểm UTC ISO 8601 kết thúc Z, ngày lịch YYYY-MM-DD. Hiển thị Asia/Ho_Chi_Minh. Khoảng thống kê [from,to).
 Danh sách phân trang nhận page nguyên ≥1 (mặc định 1), limit 1–100 (mặc định 20). Vượt giới hạn trả 400. Kết quả `{items,page,limit,total,totalPages}`, trang trống có items = []. Thứ tự mặc định theo từng tài nguyên như mô tả ở trên.
 
-## Dự kiến · chưa mở endpoint
+## Quản trị nâng cao
 
-Các nhóm dưới đây mô tả hợp đồng sơ bộ. CRUD gồm GET danh sách/chi tiết, POST tạo, PATCH và DELETE theo ID. Đường dẫn bắt đầu /media nằm ngoài base.
+Base /api/v1. Trừ GET /settings/public, các route dưới đây yêu cầu Bearer ADMIN còn hiệu lực. Guest 401, User 403, DTO sai 400, bản ghi thiếu 404, trùng hoặc chuyển trạng thái sai 409. Mọi danh sách dùng page, limit theo quy ước chung. Mặc định mới trước, cùng createdAt dùng id giảm dần. Không cache qua phiên. Swagger có ví dụ body và enum. Catalog, credits, banner, media và subtitle tiếp tục dùng các route ở trên. GET /admin/jobs bổ sung trang job theo createdAt, id giảm dần.
 
-| Bước | Quyền | Phương thức và tài nguyên |
-|---|---|---|
-| 07 | Admin | GET/PATCH /admin/{users,comments,ratings,reports} theo danh sách/ID, POST /admin/users/:id/revoke, CRUD /admin/notifications, POST /admin/notifications/:id/{send,schedule,cancel} |
-| 08 | Admin | GET /admin/{dashboard,audit-logs,settings}, PATCH /admin/settings |
-| 08 | Public | GET /settings/public |
+### Tài khoản và kiểm duyệt
+
+| Route | Dữ liệu và hành vi |
+|---|---|
+| GET /admin/users, GET /admin/users/:id | q theo tên/email, role ADMIN hoặc USER, status ACTIVE, LOCKED hoặc DEACTIVATED cho danh sách. Trả id, displayName, email, role, state, verifiedAt, lockedAt, createdAt, updatedAt. Loại tài khoản đã xóa |
+| PATCH /admin/users/:id/state | `{"state":"LOCKED"}`. ACTIVE sang LOCKED hoặc DEACTIVATED. LOCKED sang ACTIVE hoặc DEACTIVATED. DEACTIVATED chỉ về ACTIVE |
+| PATCH /admin/users/:id/role | `{"role":"USER"}` hoặc ADMIN. Chỉ đổi trên tài khoản ACTIVE đã xác minh |
+| POST /admin/users/:id/revoke | Thu hồi mọi phiên. Giống hai PATCH trên, trả tài khoản kèm revoked là số dòng phiên vừa thu hồi. Tự thao tác cũng phải giữ ít nhất một Admin hoạt động đã xác minh |
+| GET /admin/comments, GET /admin/comments/:id | Danh sách nhận q theo nội dung, movieId, userId, status visible/hidden/deleted theo trạng thái riêng từng dòng. Trả nội dung và ID liên quan, parentId, hiddenAt, deletedAt, createdAt, updatedAt |
+| PATCH, DELETE /admin/comments/:id | PATCH `{"hidden":true}` để ẩn hoặc false để hiện lại. DELETE xóa mềm. Public cũng ẩn phản hồi khi ẩn/xóa gốc |
+| GET /admin/ratings | q theo tên phim, movieId, userId, status active/deleted. updatedAt giảm, userId và movieId tăng khi hòa |
+| PATCH /admin/ratings/:movieId/:userId/remove | `{"reason":"SPAM"}`, nhận cả ABUSE hoặc MANIPULATION. Xóa mềm và ghi lý do vào audit. Người dùng vẫn được gửi điểm mới nếu tài khoản còn quyền |
+| GET /admin/reports | target movie (mặc định) hoặc comment, type, state, assigneeId. Có description, reporterId, assigneeId, adminNote, createdAt và updatedAt |
+| PATCH /admin/reports/:target/:id | target movie hoặc comment. Ví dụ `{"state":"PROCESSING","assigneeId":"id-admin","adminNote":"Đang kiểm tra"}`. Chỉ PENDING → PROCESSING → RESOLVED hoặc REJECTED. Có thể giữ PROCESSING để cập nhật phân công và ghi chú thuần 1–2000 ký tự. Mặc định giữ người phụ trách hoặc nhận xử lý nếu trống. Phải là Admin hoạt động. Chủ báo cáo chỉ thấy trạng thái và nội dung đã gửi qua /users/me/reports/:id |
+
+### Thông báo quản trị
+
+| Route | Dữ liệu và hành vi |
+|---|---|
+| POST /admin/notifications | 201 DRAFT. `{"key":"movie-news-001","title":"Phim mới","body":"Đã cập nhật danh mục","userIds":["id-user"]}`. key duy nhất 8–100 ký tự chữ số ASCII, gạch nối hoặc gạch dưới. Bỏ userIds để chọn ALL. SELECTED gồm 1–500 ID khác nhau. Trùng key trả 409 |
+| GET /admin/notifications, GET /admin/notifications/:id | Chỉ BROADCAST. Danh sách lọc state. Trả id, audience, title, body, state, authorId, attempts, createdAt, updatedAt, scheduledAt, sentAt |
+| PATCH /admin/notifications/:id | DRAFT cho sửa title (1–150) và/hoặc body (1–3000), văn bản thuần. Đổi đối tượng bằng hủy và tạo mới |
+| POST /admin/notifications/:id/schedule | DRAFT sang SCHEDULED, `{"scheduledAt":"2030-01-01T00:00:00Z"}` phải ở tương lai |
+| POST /admin/notifications/:id/cancel | DRAFT, SCHEDULED hoặc FAILED sang CANCELLED. Giữ lịch sử |
+| POST /admin/notifications/:id/send hoặc /retry | send cho DRAFT, retry cho FAILED. Đọc state và delivered trong HTTP 200 để biết kết quả. SENT khi có ít nhất một bản giao. Không còn ai đủ điều kiện trả FAILED, delivered=0 |
+| GET /admin/notifications/:id/deliveries | Trang theo userId tăng, gồm userId, state PENDING/DELIVERED/FAILED và deliveredAt. PENDING là đích dự kiến, luôn kiểm tra trạng thái thông báo cha trước |
+
+Chỉ giao trong ứng dụng cho tài khoản hoạt động, đã xác minh và bật broadcasts (mặc định bật). Đích SELECTED không đủ điều kiện lúc gửi ghi FAILED, ALL chỉ lưu người đủ điều kiện. Hộp thư chỉ đọc SENT + DELIVERED. Nếu gửi thành công một phần, không tự gửi lại cho người từ chối. Lịch được kiểm tra mỗi 2 giây, tối đa 20 bản ghi đến hạn mỗi lượt. Lịch quá hạn tiếp tục khi API chạy lại.
+
+### Cấu hình
+
+GET và PATCH /admin/settings dùng object theo khóa. Gửi một hoặc nhiều khóa, thay nguyên VIDEO. Chỉ nhận SITE_NAME 1–100, CONTACT_EMAIL là email công khai, TERMS và PRIVACY là văn bản thuần 1–20000 ký tự, COMMENTS_ENABLED, MAINTENANCE là boolean, LOGO và FAVICON là ID ảnh READY công khai đúng loại hoặc null để gỡ. Ví dụ
+
+```json
+{"SITE_NAME":"MovieX","MAINTENANCE":false,"VIDEO":{"maxUploadMiB":512,"maxDurationSeconds":7200,"autoplayNext":false}}
+```
+
+Hai giới hạn nguyên 1–1024 MiB và 1–10800 giây chỉ áp dụng upload VIDEO mới. GET /settings/public trả các giá trị hiển thị hợp lệ và chỉ VIDEO.autoplayNext trong nhóm video. Client render text thuần. Bảo trì trả 503 trên catalog công khai, điểm/bình luận công khai, trailer và phát của User kể cả ticket cũ. Đường dẫn public vẫn là public khi gắn Bearer Admin. Admin dùng /admin và playback có xác thực. Artwork, settings public, health, auth, logout, hồ sơ và quản trị vẫn mở theo quyền.
+
+### Dashboard và audit
+
+GET /admin/dashboard?from=2026-12-01T00:00:00Z&to=2026-12-15T00:00:00Z&granularity=day&page=1&limit=10. UTC [from,to), ISO có Z, mặc định to là hiện tại, from trước to 30 ngày, tối đa 366 ngày. granularity day (mặc định), week bắt đầu thứ Hai hoặc month. charts.views và charts.registrations là mảng `{"bucket":"2026-12-01","count":2}` theo ngày đầu kỳ UTC tăng dần. Chỉ tính phần giao với khoảng truy vấn. Kỳ không có dữ liệu được lược bỏ và có giá trị 0.
+
+- Trong kỳ theo createdAt, newUsers loại tài khoản đã xóa, views đếm MovieViewEvent đã chống trùng, ratings đếm điểm hiện chưa xóa, comments đếm dòng chưa xóa và chưa bị ẩn trực tiếp. Đếm cả hoạt động của phim sau này ngừng công khai. Cập nhật điểm giữ ngày tạo đầu tiên.
+- topViews và topRatings dùng cùng page và limit, chỉ phim hiện công khai có ít nhất một view hoặc một điểm hợp lệ trong kỳ. Trả id, title, count và average cho điểm. Sắp giảm theo trung bình nếu có, rồi count giảm và id tăng.
+- Ảnh chụp hiện tại gồm totalUsers (cả khóa và chưa xác minh), totalMovies, publishedMovies, episodes (kể cả nháp và feature, loại tập có cha bị xóa). Loại bản ghi đã xóa. pendingReports là tổng PENDING của hai loại. genres đếm phim công khai cho từng thể loại còn hiệu lực, phim nhiều thể loại tính một lần ở mỗi nhóm. recentAudit là 10 sự kiện mới nhất toàn hệ thống.
+- GET /admin/audit-logs nhận cùng from/to, page/limit và bộ lọc chính xác actorId, action, targetType, targetId. Ví dụ `?action=user.role&targetType=User`. Trả id, actorId (null khi hệ thống chạy), action, targetType, targetId, result SUCCESS hoặc FAILED, createdAt và before/after với trường an toàn. Dòng cũ thiếu metadata đại diện giao dịch đã commit, diff rỗng. Không có API ghi, sửa hoặc xóa nhật ký.

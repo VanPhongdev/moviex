@@ -1,10 +1,10 @@
 @startuml
-title MovieX local — 06
+title MovieX local — 07
 left to right direction
 actor "Người dùng" as user
 component "React SPA\nRouter · Query · Zod" as spa
 component "Vite :5173" as vite
-component "NestJS :3000\nAuth · Users · Catalog · Media · Activity · Health · OpenAPI" as nest
+component "NestJS :3000\nAuth · Users · Catalog · Media · Activity · Admin · Health · OpenAPI" as nest
 database "MySQL 8.x" as db
 folder "storage ngoài public root" as disk
 component "FFmpeg / FFprobe" as ff
@@ -16,6 +16,10 @@ nest --> disk : hộp thư mã hóa
 nest --> disk : luồng private và artwork
 nest --> db : job, nguồn, track và lượt xem
 nest --> db : lịch sử, sở thích, tương tác và bản giao thông báo
+component "Lịch gửi trong NestJS" as scheduler
+nest --> scheduler : kiểm tra mỗi 2 giây
+scheduler --> db : nhận lịch, giao và ghi audit cùng giao dịch
+nest --> db : kiểm duyệt, cấu hình, KPI theo UTC
 nest --> ff : spawn không shell
 ff --> disk : MP4 và HLS
 @enduml

@@ -1,9 +1,10 @@
 # Ma trận quyền
 
-Đã triển khai health, tài khoản, hồ sơ, tùy chọn, phiên, danh mục, quản trị nội dung, media, tương tác và thông báo cá nhân. Quản trị tài khoản, kiểm duyệt, dashboard và gửi thông báo theo lịch thuộc bước sau. Admin kế thừa quyền User, vẫn chịu điều kiện xác minh và sở hữu.
+Đã triển khai health, tài khoản, hồ sơ, tùy chọn, phiên, danh mục, quản trị nội dung, media, tương tác và thông báo cá nhân. Backend cũng hỗ trợ quản trị tài khoản, kiểm duyệt, dashboard, cấu hình, audit và gửi thông báo theo lịch. Admin kế thừa quyền User, vẫn chịu điều kiện xác minh và sở hữu.
 
 | Thao tác | Guest | User | Admin |
 |---|---|---|---|
+| GET /settings/public | Có | Có | Có |
 | Health, Swagger local | Có | Có | Có |
 | GET /test/admin chỉ trong test | 401 | 403 | 204 |
 | Metadata đã publish, banner đang hoạt động | Có | Có | Có |

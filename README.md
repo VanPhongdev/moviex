@@ -16,7 +16,7 @@
 
 ## 🎬 Giới thiệu
 
-**MovieX** có API tài khoản, danh mục, quản trị nội dung, xử lý media và phát MP4/HLS có phân quyền trên NestJS, Prisma và MySQL. Web React hiển thị trạng thái HTTP và xử lý liên kết xác minh, đặt lại mật khẩu. Giao diện danh mục, đăng nhập đầy đủ và trình phát React chưa triển khai.
+**MovieX** có API tài khoản, danh mục, quản trị nội dung và tài khoản, kiểm duyệt, thống kê, thông báo, xử lý media và phát MP4/HLS có phân quyền trên NestJS, Prisma và MySQL. Web React hiển thị trạng thái HTTP và xử lý liên kết xác minh, đặt lại mật khẩu. Giao diện danh mục, đăng nhập đầy đủ và trình phát React chưa triển khai.
 
 ## Chạy local
 
@@ -178,6 +178,23 @@ Trong [Swagger](http://127.0.0.1:3000/api/docs), dùng Authorize với access to
 3. GET /api/v1/users/me/recommendations, /api/v1/users/me/stats và /api/v1/users/me/notifications. Kiểm tra tùy chọn nhận thông báo trong GET /api/v1/users/me.
 
 Xem [API và ví dụ](docs/API_CONTRACT.md#cá-nhân-hóa-và-tương-tác) cho điểm, bình luận, báo cáo, hộp thông báo và xử lý 409 khi tiến độ thay đổi. Giai đoạn này chỉ triển khai backend. Chưa có màn hình cá nhân hóa, kiểm duyệt hoặc lập lịch gửi thông báo quản trị.
+
+## API quản trị local
+
+Dùng cấu hình MySQL, tài khoản Admin seed và khóa local ở trên. Bước này dùng lại ba migration hiện có. Không cần thêm biến môi trường hay dịch vụ gửi thư.
+
+1. Từ thư mục gốc chạy `npm run dev`. Mở [Swagger](http://127.0.0.1:3000/api/docs) và dùng Authorize với access token Admin. Xem [hợp đồng quản trị](docs/API_CONTRACT.md#quản-trị-nâng-cao).
+2. Kiểm tra GET /api/v1/admin/dashboard và /api/v1/admin/audit-logs. Dùng UTC có Z khi lọc ngày. GET /api/v1/settings/public không cần đăng nhập.
+3. Muốn thử thông báo, dùng POST /api/v1/admin/notifications với userIds của tài khoản thử nghiệm, rồi POST /api/v1/admin/notifications/:id/schedule với scheduledAt tương lai. Bỏ userIds sẽ chọn tất cả. Để Nest chạy, kiểm tra lại state và GET /api/v1/admin/notifications/:id/deliveries. FAILED có thể retry sau khi xử lý nguyên nhân. Không gửi email.
+4. Khi bảo trì, đăng nhập Admin và PATCH /api/v1/admin/settings với `{"MAINTENANCE":false}`. Nếu không thể vào API, mở Workbench trên MySQL local, kiểm tra đúng moviex_dev rồi chỉ tắt cờ này. Sửa trực tiếp trong Workbench sẽ không sinh audit API.
+
+```sql
+SELECT `key`, `value` FROM moviex_dev.SystemSetting WHERE `key` = 'MAINTENANCE';
+UPDATE moviex_dev.SystemSetting SET `value` = CAST('false' AS JSON), updatedAt = UTC_TIMESTAMP(3)
+WHERE `key` = 'MAINTENANCE' AND JSON_TYPE(`value`) = 'BOOLEAN';
+```
+
+Kiểm thử lần lượt `npm run test:db` và `npm run test:media` trên moviex_test biệt lập. Không để API khác dùng chung DB test khi chạy. Bài kiểm thử Admin cuối cần không có Admin hoạt động ngoài fixture seed integration-admin@example.invalid. Bài scheduler cần hàng đợi không có lịch chờ sẵn. Test tạm đổi vai trò fixture seed, cờ cấu hình và khôi phục khi kết thúc bình thường.
 
 ## Thay đổi schema
 

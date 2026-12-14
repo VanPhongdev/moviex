@@ -1,3 +1,22 @@
+# 07 · API quản trị, thống kê và audit
+
+14/12/2026 · `feature/admin-console` từ main `00df59d`, sau khi merge bước 06 · **PASS trong phạm vi backend local**.
+
+| Tiêu chí | Kết quả | Kiểm chứng |
+|---|---|---|
+| MySQL, Prisma | PASS | npm run db:validate, db:status và db:drift. Ba migration hiện hành trên moviex_dev. test:db kiểm tra migrate, status và drift trên moviex_test. Không drift, không reset, không cần đổi schema, lockfile hay biến môi trường |
+| Swagger và phân quyền | PASS | Supertest kiểm tra OpenAPI, Guest 401, User 403 và Admin 200 trên 18 đường GET, cả credits và subtitles có định nghĩa PUT. User không đổi role bằng request trực tiếp |
+| Quản trị tài khoản | PASS | Hai Admin cùng tự khóa và tự hạ quyền nhận một 200, một 409, còn đúng một Admin đã xác minh. Kiểm tra chặn vô hiệu hóa Admin cuối, khóa, mở khóa, deactivate, restore, đổi role và thu hồi phiên thật |
+| Kiểm duyệt và audit | PASS | Ẩn, hiện lại và xóa mềm bình luận, xóa điểm có lý do và kiểm tra lại trung bình. Kiểm tra phân công, chuyển trạng thái báo cáo phim và bình luận, ghi chú riêng, trường audit an toàn, API chỉ đọc và audit catalog trong giao dịch |
+| Phân phối thông báo | PASS | Kiểm tra draft, trùng key, hủy, lịch đến hạn sau khởi động lại Nest, hai lượt xử lý đồng thời, từ chối nhận, FAILED, retry, broadcast toàn bộ và theo ID. Đối chiếu số lần gửi, audit và hộp thư |
+| Settings và bảo trì | PASS | Từ chối khóa lạ, sai kiểu, HTML và ảnh sai. Upload LOGO và FAVICON qua FFmpeg, chặn xóa ảnh đang dùng, thử giới hạn video. Ẩn cấu hình upload ở public. Bảo trì chặn catalog và ticket xem cũ của User, giữ health, quản trị và playback Admin |
+| Dashboard | PASS | Fixture MySQL có hai view trong kỳ và một view đúng biên to bị loại, một đăng ký, một bình luận, hai điểm 6 và 10 cho trung bình 8. Đối chiếu tổng, nhóm thể loại, thay đổi pending, tuần UTC, phân trang và từ chối khoảng quá dài |
+| Hồi quy 01–06 | PASS | npm run lint, npm run typecheck, npm run build, git diff --check. npm test đạt 13 Jest + 6 HTTP + 3 Vitest. npm run test:db đạt 28/28 gồm 7 admin, 6 activity, 6 auth, 5 catalog, 4 DB. npm run test:media đạt 8/8 với FFmpeg và Chrome thật. Tổng 58 kiểm thử, không bỏ qua |
+
+Mã chính trong `apps/api/src/modules/admin/`, `common/audit.ts`, `common/settings.ts` và các điểm tích hợp auth, catalog, activity, media. Bộ test trong `apps/api/test/{admin,catalog,media}.integration.ts`. Đã cập nhật [hợp đồng](API_CONTRACT.md#quản-trị-nâng-cao), [quyết định](DECISIONS.md), README và tài liệu phạm vi.
+
+Không có blocker local. Broadcast chạy trong tiến trình Nest, giao nội bộ theo tùy chọn, chưa đo tải lớn. Kiểm thử khởi động lại dùng đóng và tạo lại ứng dụng Nest trên cùng MySQL, chưa thử ngắt nguồn giữa giao dịch. Audit chỉ lưu trường chọn lọc. Chưa dựng giao diện Admin. Chủ repo kiểm tra và merge thủ công nếu chấp thuận. Dừng trước giai đoạn 08.
+
 # 06 · Cá nhân hóa, tương tác và thông báo
 
 14/12/2026 · `feature/user-activity` từ main `3746cde` đã merge bước 05 · **PASS trong phạm vi backend local**.
