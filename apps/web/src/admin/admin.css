@@ -1,0 +1,259 @@
+.admin {
+  --side: 224px;
+  --line: #303139;
+  background: #101014;
+  min-height: 100dvh;
+  font-size: 14px;
+}
+.admin aside {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--side);
+  background: #16161b;
+  border-right: 1px solid var(--line);
+  padding: 14px;
+  overflow: auto;
+  z-index: 15;
+}
+.admin aside a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 13px;
+  color: #cccdd8;
+  border-radius: 9px;
+  margin: 2px 0;
+  font-weight: 530;
+}
+.admin aside a:hover {
+  background: #27272e;
+}
+.admin aside a.active {
+  color: #ff9299;
+  background: #401f28;
+}
+.admin aside .brand {
+  color: #ff3947;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -1px;
+  gap: 0;
+  margin-bottom: 14px;
+}
+.admin hr {
+  border-color: var(--line);
+  margin: 12px 0;
+}
+.admin main {
+  margin-left: var(--side);
+}
+.admin .bar {
+  background: #16161b;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 3%;
+  color: #ced0db;
+}
+.admin .initial {
+  background: #802535;
+  color: white;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.admin .workspace {
+  padding: 28px 3% 80px;
+  max-width: 1600px;
+  margin: auto;
+}
+.admin h1 {
+  font-size: 28px;
+  margin: 0;
+}
+.admin h2 {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+.admin small {
+  display: block;
+  color: #b2b4c4;
+  font-size: 12px;
+}
+.admin [role='alert'] {
+  color: #ff939b;
+}
+.admin .empty {
+  min-height: 100px;
+  padding: 36px 0;
+}
+.admin .btn {
+  padding: 8px 12px;
+  font-size: 13px;
+  min-height: 38px;
+  background: #31313b;
+}
+.admin .btn.primary {
+  background: #c51b32;
+}
+.admin .btn:hover {
+  background: #544751;
+}
+.admin summary {
+  cursor: pointer;
+}
+.admin .gridScroll {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #19191f;
+}
+.admin table {
+  width: 100%;
+  text-align: left;
+}
+.admin th,
+.admin td {
+  padding: 14px;
+  min-width: 105px;
+  max-width: 370px;
+}
+.admin th {
+  background: #23232b;
+  color: #c6c6d4;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.admin td {
+  border-top: 1px solid var(--line);
+}
+.admin td:last-child:has(button) {
+  min-width: 225px;
+}
+.admin td .row {
+  gap: 6px;
+}
+.admin tr:hover {
+  background: #222229;
+}
+.admin .metrics,
+.admin .duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.admin .metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.admin .box {
+  background: #1b1b22;
+  border: 1px solid var(--line);
+  padding: 20px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.admin .metrics strong {
+  display: block;
+  font-size: 28px;
+  margin: 8px 0;
+}
+.admin .metrics svg {
+  color: #ff7983;
+}
+.admin .metrics .box:nth-child(even) svg {
+  color: #72dfd2;
+}
+.admin .filters {
+  margin: 0;
+  align-items: end;
+}
+.admin .filters label {
+  flex: 1 1 145px;
+  max-width: 300px;
+}
+.admin label {
+  min-width: 0;
+  font-size: 13px;
+  color: #d6d6de;
+}
+.admin input:not([type='checkbox']),
+.admin textarea,
+.admin select {
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+  padding: 9px 10px;
+  background: #111116;
+  color: white;
+  border-radius: 8px;
+  border: 1px solid #494955;
+}
+.admin select[multiple] {
+  min-height: 120px;
+}
+.admin input[type='file'] {
+  max-width: 100%;
+}
+.admin dialog {
+  width: min(740px, 94vw);
+}
+.admin pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin .veil {
+  display: none;
+}
+@media (min-width: 901px) {
+  .admin.fold {
+    --side: 76px;
+  }
+  .admin.fold aside span {
+    display: none;
+  }
+  .admin.fold .brand {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 1050px) {
+  .admin .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .admin main {
+    margin: 0;
+  }
+  .admin:not(.fold) aside {
+    display: none;
+  }
+  .admin.fold .veil {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: #0009;
+    z-index: 14;
+  }
+}
+@media (max-width: 700px) {
+  .admin .duo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin .box {
+    padding: 13px;
+  }
+  .admin .bar span {
+    display: none;
+  }
+  .admin .filters label {
+    max-width: none;
+  }
+  .admin .metrics {
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin * {
+    transition: none;
+  }
+}

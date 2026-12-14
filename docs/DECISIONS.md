@@ -1,3 +1,9 @@
+# Quyết định kiến trúc · 09
+
+- Layout quản trị và Recharts 3.11.3 tải riêng theo route. Đã đối chiếu peerDependencies với React 19.3.1 và pin react-is cùng phiên bản React. Biểu đồ điền 0 cho kỳ trống theo contract UTC. Danh sách phân quyền và kiểm duyệt lọc trên server. API danh mục Admin chỉ nhận page và limit nên UI local đọc từng trang để lọc và chọn quan hệ. Chi phí bộ nhớ tăng theo kích thước danh mục.
+- Dùng lại BrowserRouter, phiên, QueryClient và khóa cache theo tài khoản. Kiểm tra lại hồ sơ mỗi 30 giây khi trang hoạt động. Backend kiểm tra quyền từng request. Sau thay đổi, đánh dấu các truy vấn cũ để cập nhật cả giao diện công khai. Chỉ lưu nháp trong bộ nhớ, cảnh báo khi đóng form, bấm liên kết hoặc rời tài liệu. Xác nhận qua hộp thoại trình duyệt.
+- Multipart cần tiến độ dùng XMLHttpRequest trong client hiện tại, chia sẻ cơ chế refresh. Tách bước tải và liên kết để tránh mất tệp khi lưu metadata thất bại. Đọc job và nguồn thực qua polling. Preview ảnh bằng Blob qua Bearer, video qua ticket preview. Không mở rộng quyền đọc artwork công khai. Thêm credit trong chi tiết nghệ sĩ Admin. Không đổi Prisma hoặc migration.
+
 # Quyết định kiến trúc · 01
 
 - Local dùng Node 22 LTS (đã chạy 22.19.0, npm 10.9.3). Pin dependency trực tiếp và commit lockfile v3. TypeScript 5.9.3 strict phù hợp peer của Swagger và typescript-eslint. Nest 12.6.3 dùng ESM, Node16 trong tsconfig chỉ định cơ chế phân giải module. Jest chạy JS biên dịch với VM modules.

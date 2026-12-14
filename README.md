@@ -208,6 +208,15 @@ WHERE `key` = 'MAINTENANCE' AND JSON_TYPE(`value`) = 'BOOLEAN';
 
 Kiểm thử lần lượt `npm run test:db` và `npm run test:media` trên moviex_test biệt lập. Không để API khác dùng chung DB test khi chạy. Bài kiểm thử Admin cuối cần không có Admin hoạt động ngoài fixture seed integration-admin@example.invalid. Bài scheduler cần hàng đợi không có lịch chờ sẵn. Test tạm đổi vai trò fixture seed, cờ cấu hình và khôi phục khi kết thúc bình thường.
 
+## Quản trị trên trình duyệt
+
+Chạy `npm ci` nếu vừa cập nhật lockfile, kiểm tra cấu hình MySQL và Admin seed ở trên, rồi chạy `npm run dev`. Mở [trang quản trị](http://127.0.0.1:5173/admin) bằng cùng host đã cấu hình WEB_ORIGIN. Đăng nhập bằng tài khoản ADMIN đã xác minh. Tài khoản USER nhận 403. Quản trị vẫn truy cập được trong chế độ bảo trì.
+
+1. Trong Phim, tạo bản nháp và gắn ảnh hợp lệ. Phim lẻ có tập 0 tự tạo. Với phim bộ, tạo mùa và tập trong hai mục tương ứng. Phần Xem / sửa liên kết trực tiếp tới nguồn từng tập.
+2. Trong Kho media, chọn tập, tải MP4 có quyền và đợi FFmpeg. Thanh tải chỉ đo byte gửi. Kiểm tra trạng thái READY, phát thử, gắn WebVTT, sau đó công khai tập, mùa phim bộ và phim. Xem [giới hạn media](docs/MEDIA_LOCAL.md). Tệp đã tải có thể còn trong kho khi bỏ sửa, chỉ xóa được tệp hết tham chiếu.
+3. Banner chỉ chọn phim đang công khai. Giờ lên lịch banner và thông báo là GMT+7. Tổng quan dùng ngày UTC và loại trừ ngày kết thúc. Khi thử thông báo, chỉ chọn tài khoản thử và mở Lịch sử giao để kiểm tra kết quả.
+4. Chạy riêng `npm run test:admin` sau các bộ DB, media và viewer. Cần moviex_test riêng không có lịch chờ, Chrome (CHROME_PATH hoặc đường dẫn Windows mặc định), FFmpeg, FFprobe và cổng 5190 trống. Bài kiểm thử dùng Vite preview, Nest cổng động và tài khoản tạm, tự dọn dữ liệu do bài kiểm thử tạo.
+
 ## Thay đổi schema
 
 1. Cập nhật schema.prisma và bật SHADOW_DATABASE_URL trỏ riêng vào moviex_shadow. Prisma có thể làm sạch shadow, không lưu dữ liệu cần giữ ở đó.

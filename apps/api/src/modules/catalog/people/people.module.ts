@@ -73,7 +73,13 @@ class AdminPersonController {
 
   @Get(':id')
   async get(@Param('id') id: string) {
-    return required(await this.store.db.person.findUnique({ where: { id } }))
+    return required(await this.store.db.person.findUnique({
+      where: { id },
+      include: { credits: {
+        select: { role: true, characterName: true, movie: { select: { id: true, title: true } } },
+        orderBy: [{ movieId: 'asc' }, { position: 'asc' }],
+      } },
+    }))
   }
 
   @Post()

@@ -12,6 +12,7 @@
 | F06 | Cá nhân hóa và cộng đồng | Resume đúng tập, chống ghi cũ, bookmark không trùng, view có chống đếm lặp, rating 1–10, bình luận và báo cáo đúng chủ, thông báo theo tùy chọn |
 | F07 | Quản trị và thông báo | Phân phối không lặp, duyệt vi phạm có audit, giữ Admin cuối kể cả đồng thời |
 | F08 | Thống kê và cấu hình | KPI đối chiếu DB thật, settings theo allowlist, bảo trì vẫn cho Admin truy cập |
+| F09 | Không gian quản trị | Tách bố cục /admin, phản ánh quyền từ API, xác nhận thao tác, xem trước nháp và kiểm tra kết quả giao thông báo, xử lý media |
 
 UI tiếng Việt, responsive, có focus, trạng thái tải/lỗi/trống và giảm chuyển động. Backend kiểm tra DTO, quyền, giới hạn tần suất và dữ liệu trả ra. Không lưu nghiệp vụ trong localStorage. Kiểm thử hồi quy mỗi bước theo [lộ trình](ROADMAP.md).
 

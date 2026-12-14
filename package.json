@@ -12,6 +12,7 @@
   "scripts": {
     "media:sample": "npm run media:sample -w apps/api",
     "test:viewer": "npm run build -w apps/web && npm run test:viewer -w apps/api",
+    "test:admin": "npm run build -w apps/web && npm run test:admin -w apps/api",
     "test:media": "npm run test:media -w apps/api",
     "auth:keys": "npm run auth:keys -w apps/api",
     "mail:copy": "npm run mail:copy -w apps/api --",

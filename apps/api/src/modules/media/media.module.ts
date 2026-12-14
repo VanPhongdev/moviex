@@ -43,6 +43,17 @@ class AdminMedia {
     return this.assets.upload(actor, (valid ? kind : '') as Kind, file, episodeId as string | undefined)
   }
 
+  @Get('media/:id/preview')
+  @ApiOperation({ summary: 'Xem ảnh nội dung READY, kể cả ảnh nháp, không bao gồm avatar' })
+  @ApiResponse({ status: 200, content: { 'image/png': { schema: { type: 'string', format: 'binary' } } } })
+  async preview(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
+    const asset = required(await this.store.db.mediaAsset.findFirst({ where: {
+      id, isPublic: true, state: 'READY', deletedAt: null, mime: 'image/png',
+      kind: { in: ['POSTER', 'BACKDROP', 'PORTRAIT', 'THUMBNAIL', 'BANNER', 'LOGO', 'FAVICON'] },
+    } }))
+    return send(req, res, asset.storageKey, 'image.png', asset.mime)
+  }
+
   @Delete('media/:id')
   remove(@Current() actor: Principal, @Param('id') id: string) { return this.assets.remove(actor, id) }
 

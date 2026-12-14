@@ -61,8 +61,28 @@ async function raw<T>(
   body?: unknown,
   signal?: AbortSignal,
   token = '',
+  progress?: (percent: number) => void,
 ): Promise<T> {
   const file = body instanceof FormData
+  if (file && progress) {
+    return new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open(method, '/api/v1' + path)
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token)
+      xhr.responseType = 'json'
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) progress(Math.floor(100 * e.loaded / e.total))
+      }
+      xhr.onload = () => xhr.status >= 200 && xhr.status < 300 && xhr.response
+        ? resolve(xhr.response) : reject(new ApiError(xhr.status))
+      xhr.onerror = xhr.onabort = () => reject(new ApiError(0))
+      const abort = () => xhr.abort()
+      signal?.throwIfAborted()
+      signal?.addEventListener('abort', abort)
+      xhr.onloadend = () => signal?.removeEventListener('abort', abort)
+      xhr.send(body)
+    })
+  }
   const response = await fetch('/api/v1' + path, {
     method,
     credentials: 'include',
@@ -75,7 +95,8 @@ async function raw<T>(
     keepalive: method === 'PUT' && path.startsWith(me + '/history/'),
   })
   if (!response.ok) throw new ApiError(response.status)
-  if (path === me + '/avatar' && method === 'GET') return (await response.blob()) as T
+  if (method === 'GET' && (path === me + '/avatar' || /^\/admin\/media\/[\w-]+\/preview$/.test(path)))
+    return (await response.blob()) as T
   return response.status === 204 ? (undefined as T) : response.json()
 }
 type Grant = { accessToken: string; expiresIn: number }
@@ -124,6 +145,7 @@ export async function request<T>(
   body?: unknown,
   privateRoute = false,
   signal?: AbortSignal,
+  progress?: (percent: number) => void,
 ): Promise<T> {
   if (!privateRoute) return raw<T>(path, method, body, signal)
   const { epoch, user } = useSession.getState()
@@ -133,7 +155,7 @@ export async function request<T>(
     if (epoch !== useSession.getState().epoch) throw new ApiError(401)
     const token = access
     try {
-      const value = await raw<T>(path, method, body, signal, token)
+      const value = await raw<T>(path, method, body, signal, token, progress)
       if (epoch !== useSession.getState().epoch) throw new ApiError(401)
       return value
     } catch (err) {
