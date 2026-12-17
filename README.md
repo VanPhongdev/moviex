@@ -4,6 +4,16 @@
 
 **BEYOND THE SCREEN**
 
+![React](https://img.shields.io/badge/React-18181B?style=flat&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-18181B?style=flat&logo=typescript&logoColor=54A7FF)
+![Vite](https://img.shields.io/badge/Vite-18181B?style=flat&logo=vite&logoColor=B497FF)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-18181B?style=flat&logo=tailwindcss&logoColor=38BDF8)
+![Node.js](https://img.shields.io/badge/Node.js-18181B?style=flat&logo=nodedotjs&logoColor=83CD59)
+![NestJS](https://img.shields.io/badge/NestJS-18181B?style=flat&logo=nestjs&logoColor=FF4567)
+![Prisma](https://img.shields.io/badge/Prisma-18181B?style=flat&logo=prisma&logoColor=FFFFFF)
+![MySQL](https://img.shields.io/badge/MySQL-18181B?style=flat&logo=mysql&logoColor=55B6E8)
+![FFmpeg](https://img.shields.io/badge/FFmpeg-18181B?style=flat&logo=ffmpeg&logoColor=54D269)
+
 Ứng dụng xem phim tiếng Việt chạy trên máy cá nhân, từ quản lý kho phim đến phát video và đồng bộ tiến độ xem.
 
 [**Chạy nhanh**](#quick-start) · [Cài đặt](#setup) · [Xem thử](#demo) · [Kiểm thử](#tests) · [Tài liệu](#docs)
