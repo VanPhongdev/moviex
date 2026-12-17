@@ -1,40 +1,42 @@
-<div align="center">
+<a id="moviex"></a>
 
-# MovieX
+<h1 align="center">MovieX</h1>
 
-**BEYOND THE SCREEN**
+<p align="center"><strong>Khám phá phim, xem trực tuyến và tiếp tục từ lần xem trước</strong></p>
 
-![React](https://img.shields.io/badge/React-18181B?style=flat&logo=react&logoColor=61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-18181B?style=flat&logo=typescript&logoColor=54A7FF)
-![Vite](https://img.shields.io/badge/Vite-18181B?style=flat&logo=vite&logoColor=B497FF)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-18181B?style=flat&logo=tailwindcss&logoColor=38BDF8)
-![Node.js](https://img.shields.io/badge/Node.js-18181B?style=flat&logo=nodedotjs&logoColor=83CD59)
-![NestJS](https://img.shields.io/badge/NestJS-18181B?style=flat&logo=nestjs&logoColor=FF4567)
-![Prisma](https://img.shields.io/badge/Prisma-18181B?style=flat&logo=prisma&logoColor=FFFFFF)
-![MySQL](https://img.shields.io/badge/MySQL-18181B?style=flat&logo=mysql&logoColor=55B6E8)
-![FFmpeg](https://img.shields.io/badge/FFmpeg-18181B?style=flat&logo=ffmpeg&logoColor=54D269)
+<p align="center">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-202e40?logo=react">
+  <img alt="TypeScript 5" src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&amp;logoColor=white">
+  <img alt="NestJS 12" src="https://img.shields.io/badge/NestJS-12-E0234E?logo=nestjs&amp;logoColor=white">
+  <img alt="MySQL 8" src="https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&amp;logoColor=white">
+  <img alt="Prisma 7" src="https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&amp;logoColor=white">
+  <img alt="FFmpeg 9.1" src="https://img.shields.io/badge/FFmpeg-9.1-007808?logo=ffmpeg&amp;logoColor=white">
+</p>
 
-Ứng dụng xem phim tiếng Việt chạy trên máy cá nhân, từ quản lý kho phim đến phát video và đồng bộ tiến độ xem.
+<p align="center">
+  <a href="#quick-start">Chạy nhanh</a> ·
+  <a href="#features">Tính năng</a> ·
+  <a href="#architecture">Kiến trúc</a> ·
+  <a href="#setup">Cài đặt</a> ·
+  <a href="#demo">Xem thử</a> ·
+  <a href="#tests">Kiểm thử</a> ·
+  <a href="#fix">Xử lý lỗi</a> ·
+  <a href="#docs">Tài liệu</a>
+</p>
 
-[**Chạy nhanh**](#quick-start) · [Cài đặt](#setup) · [Xem thử](#demo) · [Kiểm thử](#tests) · [Tài liệu](#docs)
+<p align="center">
+  <img src="docs/assets/moviex-home.png" alt="Trang chủ MovieX với phim Ga cuối trên mây và danh sách Top 10 thịnh hành" width="100%">
+</p>
 
-[![Trang chủ MovieX với phim Ga cuối trên mây và danh sách Top 10 thịnh hành](docs/assets/moviex-home.png)](docs/assets/moviex-home.png)
+**Chọn một bộ phim và nhấn Xem ngay.** MovieX lưu tiến độ theo từng tập để bạn có thể xem tiếp trên thiết bị khác khi đăng nhập cùng tài khoản.
 
-</div>
-
-## Tính năng
-
-| Vai trò | Có thể làm gì? |
-| --- | --- |
-| **Khách** | Tìm phim theo tên, diễn viên hoặc đạo diễn. Lọc theo thể loại, quốc gia, năm phát hành và xem thông tin từng tập. |
-| **Người xem** | Phát MP4 hoặc HLS với phụ đề, lưu phim, xem tiếp trên thiết bị khác, chấm điểm, bình luận và nhận thông báo. |
-| **Quản trị viên** | Biên tập phim và tập, chuyển mã video, lên lịch banner, kiểm duyệt nội dung, quản lý tài khoản và xem thống kê. |
+Dự án chạy trên máy cá nhân với danh mục phim hư cấu. Bạn có thể tạo clip mẫu bằng FFmpeg hoặc dùng trang quản trị để tải lên và xuất bản video mà bạn có quyền sử dụng.
 
 <a id="quick-start"></a>
 
 ## Chạy nhanh
 
-Nếu đã cài đặt và cấu hình MovieX, hãy bật MySQL Server rồi chạy một lệnh tại thư mục gốc dự án.
+Nếu đây là lần đầu chạy dự án, hãy làm theo [hướng dẫn cài đặt](#setup). Nếu đã cấu hình MovieX, hãy bật MySQL Server rồi chạy một lệnh tại thư mục gốc dự án.
 
 ```sh
 npm run dev
@@ -47,6 +49,18 @@ npm run dev
 | [Health](http://127.0.0.1:3000/api/v1/health) · [Readiness](http://127.0.0.1:3000/api/v1/health/ready) | Kiểm tra riêng tiến trình API và kết nối MySQL |
 
 Dùng `Ctrl+C` để dừng cả hai ứng dụng. Muốn xem log riêng, chạy `npm run dev:web` và `npm run dev:api` trong hai terminal.
+
+<a id="features"></a>
+
+## Tính năng
+
+| Vai trò | Có thể làm gì? |
+| --- | --- |
+| **Khách** | Tìm phim theo tên, diễn viên hoặc đạo diễn. Lọc theo thể loại, quốc gia, năm phát hành và xem thông tin từng tập. |
+| **Người xem** | Phát MP4 hoặc HLS với phụ đề, lưu phim, xem tiếp trên thiết bị khác, chấm điểm, bình luận và nhận thông báo. |
+| **Quản trị viên** | Biên tập phim và tập, chuyển mã video, lên lịch banner, kiểm duyệt nội dung, quản lý tài khoản và xem thống kê. |
+
+<a id="architecture"></a>
 
 ## Kiến trúc
 
@@ -64,7 +78,7 @@ MovieX dùng npm workspaces và TypeScript strict. Vite chuyển tiếp `/api` v
 
 ## Cài đặt lần đầu
 
-**Yêu cầu** · Git, npm 10 trở lên, Node.js 22 từ 22.19.0 hoặc Node.js 24 từ 24.15.0 và MySQL 8.x từ 8.0.16. Cài thêm [FFmpeg và FFprobe](docs/MEDIA_LOCAL.md) để tạo clip mẫu hoặc xử lý video.
+**Yêu cầu** · Git, npm 10 trở lên, Node.js 22 từ 22.19.0 hoặc Node.js 24 từ 24.15.0 và MySQL 8.x từ 8.0.16. Cài thêm [FFmpeg và FFprobe](docs/MEDIA_LOCAL.md) để tạo clip mẫu hoặc xử lý video. Badge FFmpeg ghi phiên bản đã [kiểm thử trên Windows](docs/TEST_REPORT.md).
 
 ### 1. Cài thư viện và tạo tệp cấu hình
 
@@ -208,6 +222,8 @@ npm audit
 
 Chạy lần lượt trên `moviex_test`, không dùng chung với tiến trình khác. Các bài kiểm tra Admin cần hàng đợi không có lịch chờ và không có Admin hoạt động ngoài dữ liệu kiểm thử. Để chạy đủ các bài media và trình duyệt, cần FFmpeg, FFprobe và Chrome hỗ trợ H.264/AAC. Đặt `CHROME_PATH` trong `apps/api/.env.test` nếu Chrome nằm ngoài đường dẫn mặc định Windows.
 
+<a id="fix"></a>
+
 ## Xử lý sự cố
 
 | Hiện tượng | Cách kiểm tra |
@@ -271,6 +287,8 @@ WHERE `key` = 'MAINTENANCE' AND JSON_TYPE(`value`) = 'BOOLEAN';
 | Tiến độ | [Lộ trình](docs/ROADMAP.md) · [Trạng thái](docs/PHASE_STATUS.md) · [Báo cáo kiểm thử](docs/TEST_REPORT.md) |
 
 <div align="center">
+
+**MovieX · Beyond the screen**
 
 [Trở về đầu trang](#moviex) · [Ảnh nhận diện MovieX](docs/assets/moviex-banner.png)
 
