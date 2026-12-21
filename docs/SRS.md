@@ -1,6 +1,6 @@
 # Đặc tả yêu cầu MovieX
 
-[MOVIEX_SPEC](../MOVIEX_SPEC.md) là chuẩn chi tiết. Phạm vi gồm backend, giao diện Guest/User và Admin. [Ma trận đối chiếu](REQUIREMENTS_TRACEABILITY.md) liên kết các yêu cầu với mã nguồn, bằng chứng kiểm thử và giới hạn môi trường.
+[MOVIEX_SPEC](../MOVIEX_SPEC.md) là chuẩn chi tiết. Phạm vi gồm backend, giao diện Guest/User và Admin. Ma trận đối chiếu lưu tại máy local liên kết các yêu cầu với mã nguồn, bằng chứng kiểm thử và giới hạn môi trường.
 
 | ID | Nhu cầu | Điều kiện kiểm chứng |
 |---|---|---|

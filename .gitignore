@@ -17,3 +17,4 @@ generated/
 .DS_Store
 .vite/
 !.env.test.example
+/reports/

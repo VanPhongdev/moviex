@@ -78,7 +78,7 @@ MovieX dùng npm workspaces và TypeScript strict. Vite chuyển tiếp `/api` v
 
 ## Cài đặt lần đầu
 
-**Yêu cầu** · Git, npm 10 trở lên, Node.js 22 từ 22.19.0 hoặc Node.js 24 từ 24.15.0 và MySQL 8.x từ 8.0.16. Cài thêm [FFmpeg và FFprobe](docs/MEDIA_LOCAL.md) để tạo clip mẫu hoặc xử lý video. Badge FFmpeg ghi phiên bản đã [kiểm thử trên Windows](docs/TEST_REPORT.md).
+**Yêu cầu** · Git, npm 10 trở lên, Node.js 22 từ 22.19.0 hoặc Node.js 24 từ 24.15.0 và MySQL 8.x từ 8.0.16. Cài thêm [FFmpeg và FFprobe](docs/MEDIA_LOCAL.md) để tạo clip mẫu hoặc xử lý video. Badge FFmpeg ghi phiên bản đã kiểm thử trên Windows.
 
 ### 1. Cài thư viện và tạo tệp cấu hình
 
@@ -203,7 +203,7 @@ Liên kết xác minh có hạn 60 phút, liên kết đặt lại mật khẩu 
 
 ## Kiểm thử
 
-Chạy các lệnh tại thư mục gốc. Kết quả các lần kiểm tra trước được ghi trong [báo cáo kiểm thử](docs/TEST_REPORT.md).
+Chạy các lệnh tại thư mục gốc. Các báo cáo trong `reports/` chỉ lưu trên máy local và không đi kèm khi clone dự án.
 
 ```sh
 npm run lint
@@ -280,11 +280,11 @@ WHERE `key` = 'MAINTENANCE' AND JSON_TYPE(`value`) = 'BOOLEAN';
 | Chủ đề | Tài liệu liên quan |
 | --- | --- |
 | Sử dụng | [Người xem](docs/USER_GUIDE.md) · [Quản trị viên](docs/ADMIN_GUIDE.md) · [Xử lý video](docs/MEDIA_LOCAL.md) |
-| Yêu cầu | [Đặc tả](MOVIEX_SPEC.md) · [SRS](docs/SRS.md) · [Phân quyền](docs/ROLE_PERMISSION_MATRIX.md) · [Đối chiếu yêu cầu](docs/REQUIREMENTS_TRACEABILITY.md) |
+| Yêu cầu | [Đặc tả](MOVIEX_SPEC.md) · [SRS](docs/SRS.md) · [Phân quyền](docs/ROLE_PERMISSION_MATRIX.md) |
 | Kỹ thuật | [API](docs/API_CONTRACT.md) · [Quyết định kiến trúc](docs/DECISIONS.md) · [ERD](docs/DB_ERD.puml) · [Từ điển dữ liệu](docs/DB_DICTIONARY.md) |
 | Sơ đồ | [Kiến trúc](docs/ARCHITECTURE.puml) · [Ca sử dụng](docs/USE_CASES.puml) · [Lớp](docs/CLASSES.puml) · [Hoạt động](docs/ACTIVITY.puml) |
 | Luồng xử lý | [Xác thực](docs/SEQUENCE_AUTH.puml) · [Xem phim](docs/SEQUENCE_WATCH.puml) · [Xuất bản](docs/SEQUENCE_PUBLISH.puml) |
-| Tiến độ | [Lộ trình](docs/ROADMAP.md) · [Trạng thái](docs/PHASE_STATUS.md) · [Báo cáo kiểm thử](docs/TEST_REPORT.md) |
+| Tiến độ | [Lộ trình](docs/ROADMAP.md) |
 
 <div align="center">
 

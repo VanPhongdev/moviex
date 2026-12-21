@@ -23,7 +23,8 @@ MovieX/
       src/{common,config,modules}
       prisma/{schema.prisma,migrations,seed.ts}
       test/
-  docs/{PHASE_STATUS.md,API_CONTRACT.md,DECISIONS.md,DB_ERD.puml,...}
+  reports/{PHASE_STATUS.md,TEST_REPORT.md,REQUIREMENTS_TRACEABILITY.md} (chỉ lưu local)
+  docs/{API_CONTRACT.md,DECISIONS.md,DB_ERD.puml,...}
   assets/ (media seed nhỏ được phép lưu vào Git)
   storage/ (local upload/processing/dev-mail, gitignored)
   .env.example
