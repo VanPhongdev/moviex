@@ -75,10 +75,12 @@ ORDER BY v.episodeId;
 DEMO_RIGHTS_JSON='[{"episodeId":"ID_TAP","assetId":"ID_VIDEO","checksum":"SHA256_HEX_64_KY_TU","expires":"YYYY-MM-DDTHH:mm:ssZ","license":"MA_HO_SO","subtitles":[{"id":"ID_TRACK","assetId":"ID_VTT"}]}]'
 ```
 
-4. Khởi động lại Nest và kiểm tra chi tiết phim trong cửa sổ Guest. Mẫu trên không hợp lệ cho tới khi thay giá trị. Danh sách tối đa 100 tập, mỗi tập tối đa 32 track. JSON sai hoặc trùng episodeId làm cả danh sách bị từ chối. Dùng [] để tắt. Gỡ công khai ngay để chặn các request mới hoặc bỏ mục cấu hình rồi khởi động lại API. Không thể thu lại byte đã nhận.
+4. Khởi động lại Nest và kiểm tra chi tiết phim trong cửa sổ Guest. Mẫu trên không hợp lệ cho tới khi thay giá trị. Danh sách tối đa 100 tập, mỗi tập tối đa 32 track. JSON sai hoặc trùng episodeId làm cả danh sách bị từ chối. Dùng [] để tắt các quyền thủ công. Gỡ công khai ngay để chặn các request mới hoặc bỏ mục cấu hình rồi khởi động lại API. Không thể thu lại byte đã nhận.
 5. Vé lưu hash trong RAM tách khỏi vé phiên, tối đa 1000 vé demo, giới hạn 900 giây hoặc thời gian quyền còn lại. Cookie Strict theo đường dẫn tập, Secure khi kết nối HTTPS trực tiếp. Grant và mỗi tệp kiểm tra trạng thái DB, liên kết asset và checksum được lưu khi chuyển mã. Phải giữ ổ lưu riêng, không thay file trực tiếp ngoài CMS. Không tính view, ghi lịch sử hay resume cho Guest. Sau restart cần xin vé mới. Chỉ xem với quyền hợp lệ, không có chế độ preview Guest.
 
 ## Phát và tính lượt xem
+
+`npm run demo:setup` bổ sung quyền cho bảy phim mở vào `storage/open-films/grants.json` trên môi trường phát triển. Quyền cấu hình thủ công trong `DEMO_RIGHTS_JSON` được ưu tiên khi trùng tập. Để thu quyền xem khách của một phim đã cài, gỡ công khai trong CMS. Để tắt toàn bộ bộ phim mở cho khách, chuyển tệp grants.json ra khỏi vị trí trên và kiểm tra cả các quyền cấp thủ công.
 
 Web gọi POST /api/v1/episodes/:id/playback bằng Bearer qua Vite, sau đó đặt URL trả về vào video hoặc HLS.js. Giữ nguyên host, không trộn localhost với 127.0.0.1. Dùng credentials cùng origin. Không đưa token vào URL. HLS không mã hóa, không có endpoint khóa. Mọi tệp private qua controller kiểm tra cookie và DB. Không chia sẻ thư mục storage qua static server.
 

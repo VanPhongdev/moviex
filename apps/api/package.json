@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "media:sample": "tsc && node dist/scripts/media-sample.js",
+    "demo:setup": "tsc && node dist/scripts/setup-open-films.js",
     "test:viewer": "npm run db:test:migrate && tsc && node --test dist/test/viewer.integration.js",
     "test:admin": "npm run db:test:migrate && tsc && node --test dist/test/console.integration.js",
     "test:media": "npm run db:test:migrate && tsc && node --test dist/test/media.integration.js",

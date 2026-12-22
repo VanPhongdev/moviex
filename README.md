@@ -177,6 +177,25 @@ Seed tạo 12 phim hư cấu, 9 thể loại, 3 quốc gia, 6 nghệ sĩ và 3 b
 
 ## Xem thử
 
+### Cài phim mở để xem ngay sau khi clone
+
+[Nguồn phim, tác giả và giấy phép phân phối của từng bản](docs/OPEN_FILMS.md)
+
+Hoàn tất [cài đặt lần đầu](#cài-đặt-lần-đầu), gồm `npm ci`, cấu hình `apps/api/.env`, tạo khóa và chạy migration trên `moviex_dev`. Chuẩn bị [FFmpeg và FFprobe](docs/MEDIA_LOCAL.md). Dừng API local trong lúc cài, dành khoảng 1,1 GB lưu lượng tải và vài GB đĩa trống. Từ thư mục gốc chạy:
+
+```sh
+npm run demo:setup
+npm run dev
+```
+
+Mở [Big Buck Bunny](http://localhost:5173/movie/big-buck-bunny), [Sintel](http://localhost:5173/movie/sintel), [Tears of Steel](http://localhost:5173/movie/tears-of-steel), [Coffee Run](http://localhost:5173/movie/coffee-run) hoặc [Caminandes](http://localhost:5173/movie/caminandes) và chọn **Xem ngay**. Caminandes có một mùa gồm **Llama Drama**, **Gran Dillama** và **Llamigos**. Khách không cần tài khoản.
+
+Bộ cài tải từng bản phim từ Wikimedia Commons, kiểm tra kích thước và checksum, rồi tạo MP4 và HLS local. Thời gian cài phụ thuộc mạng và CPU. Git chứa danh sách nguồn, tác giả và giấy phép từng bản trong [bản kê phim](apps/api/scripts/open-films.ts). Trang chi tiết phim ghi công và nêu việc chuyển mã. Người clone chạy bộ cài trên máy mình. Sau khi cài, phát phim từ MovieX local không cần kết nối Wikimedia.
+
+Quyền xem khách cho các bản đã cài nằm trong `storage/open-films/grants.json`, gắn với từng tập, asset và checksum. Giữ thư mục `storage` cùng database khi sao lưu. Nếu mất mạng, chạy lại cùng lệnh để tiếp tục từ phim chưa hoàn tất. Nếu máy tắt đột ngột và báo `EEXIST` ở `setup.lock`, kiểm tra bộ cài đã dừng rồi xóa riêng `storage/open-films/setup.lock`.
+
+### Danh mục seed và clip thử nghiệm
+
 **Khách** có thể xem các tập được chủ nội dung cấp quyền demo. Mặc định `DEMO_RIGHTS_JSON=[]` trong `apps/api/.env` nên không phim nào tự mở cho khách, kể cả sau seed hoặc tạo mẫu. Xem [cách kiểm tra và cấp quyền](docs/MEDIA_LOCAL.md#guest-demo). Tài khoản đã xác minh tiếp tục dùng nguồn giới hạn, lịch sử và xem tiếp. Metadata và video vẫn do CMS local quản lý, chưa kết nối TMDB.
 
 Giao diện tối dùng Be Vietnam Pro tự lưu trong bản build, có [giấy phép OFL](apps/web/public/Be-Vietnam-Pro-LICENSE.txt). Chọn poster để xem nhanh, chọn tên phim để mở trang chi tiết. Người đã đăng nhập có thể tiếp tục tập đang xem ngay trên trang chủ. Trên điện thoại, mở **Bộ lọc** để chỉnh điều kiện tìm, nhấn từng điều kiện để bỏ. Trên máy tính, dừng chuột trên thẻ phim hoặc dùng Enter để mở bản xem trước. Trên màn hình cảm ứng, chạm vào ảnh để xem nhanh. Chọn **Áp dụng** sau khi chỉnh bộ lọc trên điện thoại.

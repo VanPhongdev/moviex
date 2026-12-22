@@ -11,6 +11,7 @@
   },
   "scripts": {
     "media:sample": "npm run media:sample -w apps/api",
+    "demo:setup": "npm run demo:setup -w apps/api",
     "test:viewer": "npm run build -w apps/web && npm run test:viewer -w apps/api",
     "test:admin": "npm run build -w apps/web && npm run test:admin -w apps/api",
     "test:media": "npm run test:media -w apps/api",

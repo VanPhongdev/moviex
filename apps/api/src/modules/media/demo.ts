@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { readySource } from '../catalog/media.js'
 import { visible, type Tx } from '../catalog/store.js'
 
@@ -12,9 +14,23 @@ const rights = z.array(z.strictObject({
   subtitles: z.array(z.strictObject({ id, assetId: id })).max(32),
 })).max(100)
 
+export const localGrantFile = resolve('../../storage/open-films/grants.json')
+export type DemoGrant = z.infer<typeof rights>[number]
+
+export function localGrants(): DemoGrant[] {
+  if (process.env.NODE_ENV && process.env.NODE_ENV !== 'development') return []
+  try {
+    return rights.parse(JSON.parse(readFileSync(localGrantFile, 'utf8')))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+}
+
 export function demoRights() {
   try {
     const entries = rights.parse(JSON.parse(process.env.DEMO_RIGHTS_JSON || '[]'))
+    entries.push(...localGrants().filter(rule => !entries.some(entry => entry.episodeId === rule.episodeId)))
     if (new Set(entries.map(row => row.episodeId)).size !== entries.length) return []
     return entries.filter(row => Date.parse(row.expires) > Date.now())
   } catch {

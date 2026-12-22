@@ -138,6 +138,7 @@ function MovieFields({ r }: { r: Partial<Item> }) {
         Phân loại tuổi
         <select name="ageRating" defaultValue={r.ageRating}>
           <Options values={['P', 'K', 'T13', 'T16', 'T18']} />
+          <option value="NR">Chưa phân loại</option>
         </select>
       </label>
       <label>

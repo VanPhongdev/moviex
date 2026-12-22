@@ -98,8 +98,8 @@ export class MovieInput {
   @day() releaseDate?: string | null
   @ApiPropertyOptional({ type: Number, nullable: true }) @IsOptional() @number(1, 86400) durationSeconds?: number | null
   @text(32) language!: string
-  @ApiProperty({ enum: ['P', 'K', 'T13', 'T16', 'T18'] })
-  @IsIn(['P', 'K', 'T13', 'T16', 'T18']) ageRating!: string
+  @ApiProperty({ enum: ['NR', 'P', 'K', 'T13', 'T16', 'T18'], description: 'NR: chưa phân loại' })
+  @IsIn(['NR', 'P', 'K', 'T13', 'T16', 'T18']) ageRating!: string
   @ApiPropertyOptional({ enum: qualities, nullable: true }) @IsOptional() @IsIn(qualities) quality?: string | null
   @ApiPropertyOptional({ enum: ReleaseStatus }) @defined() @IsEnum(ReleaseStatus) releaseStatus?: ReleaseStatus
   @ApiPropertyOptional() @defined() @IsBoolean() featured?: boolean

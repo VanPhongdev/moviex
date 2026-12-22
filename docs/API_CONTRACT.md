@@ -280,6 +280,10 @@ GET /admin/dashboard?from=2026-12-01T00:00:00Z&to=2026-12-15T00:00:00Z&granulari
 
 ## Dữ liệu cho thẻ phim và lịch sử
 
+`ageRating` chấp nhận thêm `NR` (chưa phân loại), dùng cho bản demo chưa có thông tin phân loại tại Việt Nam.
+
+Trên máy đã chạy `npm run demo:setup`, bốn phim lẻ và ba tập Caminandes dùng cùng hợp đồng `POST /api/v1/episodes/:id/demo-playback`. Catalog trả quyền demo từ trạng thái công khai, nguồn READY và bản cấp quyền local. Trình duyệt lấy URL phát từ API MovieX.
+
 - Thẻ phim và chi tiết công khai bổ sung `trailerAvailable: boolean`. Giá trị true chỉ khi asset TRAILER công khai, READY và chưa xóa. Không suy quyền phát phim từ trailer. Chi tiết tiếp tục dùng trailerId.
 - GET /api/v1/users/me/history nhận thêm movieId tùy chọn, 1–36 ký tự ASCII chữ, số, gạch ngang hoặc gạch dưới. Ví dụ `?movieId=demo-movie-1&limit=100`. Lọc cùng điều kiện chủ sở hữu trước phân trang. ID sai định dạng trả 400, ID không khớp cho danh sách trống. Giao diện dùng bản ghi mới nhất của phim, chỉ tiếp tục mốc khác 0 và chưa hoàn tất.
 - Các phần tử history và continue-watching bổ sung posterId, backdropId dạng chuỗi hoặc null. Chỉ lấy asset công khai, đúng loại, READY và chưa xóa. Endpoint continue-watching vẫn chỉ nhận phân trang. Không thay đổi ticket phát hoặc định dạng ghi tiến độ.

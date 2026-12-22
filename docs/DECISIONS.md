@@ -103,6 +103,10 @@ Dùng Be Vietnam Pro 400/600/800 với WOFF2 Latin và Vietnamese từ Fontsourc
 
 Quick View tải chi tiết khi mở, dùng dialog native và giữ URL danh sách. Giao diện dùng cùng bộ nhớ đệm phân theo phiên cho lịch sử trên chi tiết và hộp thoại. Header và thanh dưới không dựng trên watch. Dùng native controls, không thay máy phát hoặc cấp quyền. Metadata phụ thuộc route được tạo trong DOM, HTML tĩnh có mặc định noindex cho tới khi xác định trang công khai.
 
+## Cài đặt phim mở
+
+Các phim mở được tải theo yêu cầu bằng `npm run demo:setup` vào `moviex_dev`. Danh mục lưu bốn phim lẻ và một mùa Caminandes, mỗi video đi qua cùng worker với video CMS. Git quản lý bản kê nguồn và ghi công. Bộ cài cấp quyền khách cho đúng asset đầu ra sau chuyển mã. [Danh sách phim và giấy phép](OPEN_FILMS.md)
+
 ## Điều hướng và phiên xem
 
 Dùng key của React Router và epoch tài khoản để nhớ vị trí trang, thẻ và kệ trong RAM. Khi POP, tải lại kệ đã hiện và phục hồi focus với preventScroll. Điều hướng nội bộ phần quản trị vẫn do dirty blocker hiện có xử lý. Preview là portal không modal, Quick View dùng dialog native và khóa nền. Dùng pointerType để tách chuột và cảm ứng.
