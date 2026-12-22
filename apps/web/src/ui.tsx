@@ -249,13 +249,13 @@ function bookmarkStatus(id: string, epoch: number, signal: AbortSignal) {
   })
 }
 
-export function Bookmark({ id }: { id: string }) {
+export function Bookmark({ id, deferStatus = false }: { id: string; deferStatus?: boolean }) {
   const { user, epoch } = useSession()
   const navigate = useNavigate()
   const path = me + '/bookmarks/' + id
   const status = useQuery({
     queryKey: scope(path, true),
-    enabled: !!user,
+    enabled: !!user && !deferStatus,
     queryFn: ({ signal }) => bookmarkStatus(id, epoch, signal),
   })
   const saved = status.data?.bookmarked

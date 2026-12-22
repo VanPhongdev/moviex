@@ -385,6 +385,9 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
     let release!: () => void
     const pending = new Promise<void>((resolve) => { release = resolve })
     const recentPath = '**/api/v1/users/me/continue-watching'
+    const firstShelves = Promise.all(['/movies/trending', '/movies/latest'].map(path =>
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1' + path),
+    ))
     await page.route(recentPath, async (route) => {
       await pending
       await route.continue()
@@ -392,6 +395,7 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
     try {
       await page.goto('/')
       await page.locator('.home > .railPlaceholder:first-child').waitFor()
+      assert.ok((await firstShelves).every(response => response.ok()))
       assert.equal(await page.locator('.home section.rail').count(), 0)
     } finally {
       release()

@@ -72,7 +72,7 @@ export function WatchButton({ film, home = false }: { film?: Detail; home?: bool
 }
 type Slide = Pick<Film, 'id' | 'slug' | 'title'>
 type Banner = { id: string; title: string; description: string | null; assetId: string | null; movie: Slide }
-function Hero({ featured, banners }: { featured: Film[]; banners: Banner[] }) {
+function Hero({ featured, banners, waitingForHistory }: { featured: Film[]; banners: Banner[]; waitingForHistory: boolean }) {
   const films: Slide[] = [
     ...banners.map((b) => b.movie),
     ...featured.filter((f) => !banners.some((b) => b.movie.id === f.id)),
@@ -210,7 +210,7 @@ function Hero({ featured, banners }: { featured: Film[]; banners: Banner[] }) {
             <Info />
             Chi tiết
           </Link>
-          <Bookmark id={slide.id} />
+          <Bookmark id={slide.id} deferStatus={waitingForHistory} />
         </div>
       </motion.div>
       {films.length > 1 && (
@@ -287,6 +287,12 @@ export function Home() {
   const featured = useData<Page<Film>>('/movies/featured')
   const banners = useData<Page<Banner>>('/banners/active?limit=6', false, true, 60000)
   const recent = useData<Page<Recent>>(me + '/continue-watching', true)
+  const waitingForHistory = !!user && recent.isPending && !recent.isPaused
+  // Start both public requests with history so the hero and first cards share one bookmark batch.
+  const trending = '/movies/trending'
+  const latest = '/movies/latest'
+  useData<Page<Film>>(trending, false, waitingForHistory)
+  useData<Page<Film>>(latest, false, waitingForHistory)
   const genres = useData<Page<Label>>(genresUrl)
   return (
     <>
@@ -298,7 +304,7 @@ export function Home() {
         <Result query={featured}>
           {(data) =>
             data.items.length || banners.data?.items.length ? (
-              <Hero banners={banners.data?.items ?? []} featured={data.items} />
+              <Hero waitingForHistory={waitingForHistory} banners={banners.data?.items ?? []} featured={data.items} />
             ) : (
               <h1 className="pt-24 wrap">Khám phá phim</h1>
             )
@@ -306,7 +312,7 @@ export function Home() {
         </Result>
       )}
       <div className="wrap home">
-        {user && recent.isPending && !recent.isPaused ? (
+        {waitingForHistory ? (
           <div className="rail railPlaceholder" aria-label="Đang tải danh sách" />
         ) : (
           <>
@@ -323,8 +329,8 @@ export function Home() {
                 }
               </Result>
             )}
-            <Shelf title="Top 10 thịnh hành" path="/movies/trending" more="/browse?feed=trending" top />
-            <Shelf title="Mới cập nhật" path="/movies/latest" more="/browse?sort=latest" />
+            <Shelf title="Top 10 thịnh hành" path={trending} more="/browse?feed=trending" top />
+            <Shelf title="Mới cập nhật" path={latest} more="/browse?sort=latest" />
             {user && !!recent.data?.items.length && (
               <Shelf defer title="Gợi ý cho bạn" path={me + '/recommendations'} />
             )}
