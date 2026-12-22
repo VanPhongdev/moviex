@@ -287,6 +287,12 @@ WHERE `key` = 'MAINTENANCE' AND JSON_TYPE(`value`) = 'BOOLEAN';
 
 <a id="docs"></a>
 
+## Phạm vi bàn giao
+
+MovieX là dự án cá nhân chạy local. [Kịch bản demo và phục hồi](docs/HANDOVER.md) mô tả cách kiểm tra quyền, khởi động lại API và sao lưu kèm media. Clip mẫu dùng hình và tiếng tổng hợp. Mặc định Guest không có quyền phát. Việc tạo clip không tự cấp quyền demo. Xem [chính sách media](docs/MEDIA_LOCAL.md) trước khi cấu hình.
+
+Chưa tích hợp TMDB. Cần xác minh riêng quyền phân phối hình ảnh, video, phụ đề và tài nguyên nhận diện trước khi chia sẻ. Giữ thông báo bản quyền OFL của Be Vietnam Pro. Chưa xác nhận vận hành công khai hoặc khả năng tương thích mọi thiết bị.
+
 ## Tài liệu
 
 | Chủ đề | Tài liệu liên quan |
