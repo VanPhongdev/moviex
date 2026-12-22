@@ -1043,3 +1043,10 @@ dialog[open] { animation: revealSheet var(--expand); }
   .playOptions { justify-content:flex-end; }
   .deck { padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right)); }
 }
+
+@media (max-width: 840px) and (orientation: portrait) {
+  /* Keep the native caption area and video gestures clear of the three control rows. */
+  .player .screen { display: flex; flex-direction: column; }
+  .player .screen video { min-height: 0; }
+  .player .screen .deck { position: relative; flex: none; padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+}
