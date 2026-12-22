@@ -958,3 +958,88 @@ dialog:has(.quick) button[aria-label="Đóng"] { position: absolute; top: 12px; 
   .player video { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: none; width: 100%; }
   .player > :not(.screen) { padding-inline: 12px; }
 }
+
+/* Interaction timing */
+:root {
+  --press: 90ms ease-out;
+  --exit: 140ms cubic-bezier(.4,0,1,1);
+  --enter: 180ms cubic-bezier(.2,0,0,1);
+  --expand: 260ms cubic-bezier(.16,1,.3,1);
+  --scene: 420ms ease-in-out;
+}
+html:not(:has(.watchPage)) { scrollbar-gutter: stable; }
+html:has(dialog[open]) { overflow: hidden; }
+header { transition: background-color var(--enter); }
+button, .btn { transition: transform var(--press), background-color var(--enter); }
+button:active:not(:disabled), .btn:active { transform: scale(.97); }
+@keyframes revealPanel { from { opacity: 0; transform: scale(.96); } }
+@keyframes revealSheet { from { opacity: 0; transform: translateY(12px); } }
+.previewCard {
+  position: fixed; z-index: 45; width: min(348px, calc(100vw - 24px));
+  scroll-margin: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  padding: 0; overflow: hidden; box-shadow: var(--overlay); animation: revealPanel var(--expand);
+}
+.previewCard > .stack { padding: 14px; gap: 8px; }
+.previewCard strong { overflow-wrap:anywhere; }
+.previewCard .btn { padding-inline: 12px; font-size: .84rem; }
+.previewCard .row { gap: 6px; }
+.previewCard .closePreview { position:absolute; right:10px; top:10px; background:#09090be6; }
+.previewCard .bookmark { position:static; }
+dialog[open] { animation: revealSheet var(--expand); }
+.back.pendingImage { opacity:0; }
+.back.pendingImage.decoded { opacity:1; transition:opacity var(--scene); }
+.bottom a { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px; padding:2px; margin:0; min-width:44px; min-height:48px; }
+.bottom a::after { content:attr(aria-label); font-size:10px; line-height:1.2; white-space:nowrap; }
+.bottom a[href="/my-list"]::after { content:"Đã lưu"; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
+  button:active:not(:disabled), .btn:active { transform:none; }
+}
+
+/* MovieX player */
+.screen { isolation:isolate; overflow:hidden; }
+.screen:focus-visible { outline-offset:-3px; }
+.screen:fullscreen video { height:100%; max-height:none; }
+.deck {
+  position:absolute; bottom:0; inset-inline:0; padding: 20px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:linear-gradient(transparent,#050508ed 22%,#050508); color:white;
+  transition:opacity var(--enter);
+}
+.deck[data-awake=false]:not(:focus-within) { opacity:0; pointer-events:none; transition:opacity var(--exit); }
+.deck button { display:flex; align-items:center; justify-content:center; min-width:44px; height:44px; border-radius:50%; font-size:11px; }
+.deck button:is(:hover,[aria-pressed=true]) { background:#ffffff29; }
+.deck svg { width:20px;height:20px; }
+.deck input[type=range] { min-width:0; height:34px; padding:0; margin:0; border:none; accent-color:#ff3542; background:transparent; cursor:pointer; }
+.transport, .playOptions, .scrub { display:flex; align-items:center; gap:6px; }
+.transport { float:left; }
+.transport input[type=range] { width:90px; }
+.playOptions { justify-content:flex-end; min-height:44px; }
+.playOptions select { width:auto; min-width:0; font-size:14px; padding:4px 7px; min-height:36px; background:#19191f; color:white; }
+.scrub { position:relative; font: 600 13px var(--font-sans); font-variant-numeric:tabular-nums; }
+.scrub output { width:132px; white-space:nowrap; text-align:center; }
+.scrub input { flex:1; z-index:1; }
+.scrub progress::-webkit-progress-value { background:#aaaab5; }
+.scrub progress::-webkit-progress-bar { background:#34343e; }
+.scrub progress { position:absolute; width:calc(100% - 138px); height:5px; accent-color:#a4a4aa; top:calc(50% + 8px); }
+.playState { position:absolute; inset: 8% 0 auto; margin:auto; width:fit-content; background:#050508ef; border-radius:10px; padding:8px; font-size:14px; }
+.player .episodeList { max-height:32dvh; overflow:auto; padding:6px; }
+.player video { max-height:min(76dvh,calc(var(--vh,100dvh) - 110px)); }
+@media(max-width:840px) {
+  .transport { float:none; justify-content:space-between; }
+  .playOptions { justify-content:center; }
+  .deck { padding:12px 6px 4px; }
+  .deck button { min-width:34px; height:36px; }
+  .transport { gap:1px; }
+  .transport input[type=range] { width:clamp(42px,14vw,90px); }
+  .playOptions select { font-size:12px; }
+  .scrub output { width:114px; font-size:11px; }
+  .scrub progress { width:calc(100% - 120px); }
+  .playState { top:2px; padding:3px; font-size:12px; }
+  .playState .btn { min-height:32px; padding:4px 8px; font-size:12px; }
+}
+@media(max-height:480px) and (orientation:landscape) {
+  .player video { height:calc(var(--vh,100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height:none; }
+  .transport { float:left; }
+  .playOptions { justify-content:flex-end; }
+  .deck { padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right)); }
+}

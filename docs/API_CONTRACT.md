@@ -162,7 +162,7 @@ Ví dụ đọc `GET /users/me/history/demo-movie-1-episode-1` thấy revision 4
 }
 ```
 
-Revision dùng chung cho lịch sử tài khoản, kể cả khi chuyển tập, đăng nhập từ thiết bị khác hoặc xóa. Lưu tuần tự, bỏ phản hồi cũ. Gặp 409 thì đọc lại và đối chiếu trước khi quyết định tiếp tục, không tự phát lại bản lưu cũ. Từ 90% trở lên trả completed=true và resumeSeconds=0. Muốn xem lại từ đầu, PUT seconds=0 với revision mới nhất. Client lưu khoảng 10–20 giây một lần khi đang chạy và khi pause, seek, kết thúc hoặc chuyển trang. PUT không tăng view. Chỉ gọi POST /media/playback/:id/view theo [quy tắc media](MEDIA_LOCAL.md).
+Revision dùng chung cho lịch sử tài khoản, kể cả khi chuyển tập, đăng nhập từ thiết bị khác hoặc xóa. Lưu tuần tự, bỏ phản hồi cũ. Gặp 409 thì đọc lại và đối chiếu trước khi quyết định tiếp tục, không tự phát lại bản lưu cũ. Từ 90% trở lên trả completed=true và resumeSeconds=0. Muốn xem lại từ đầu, PUT seconds=0 với revision mới nhất. Trình phát gửi mốc mỗi 15 giây khi phát, khi tạm dừng, tua xong và kết thúc. Khi chuyển tập hoặc rời bằng router, chờ xác nhận ghi hoặc quyết định bỏ mốc trước khi tiếp tục. Khi tab ẩn hoặc đóng, chỉ cố gắng gửi. Các mốc trùng được gộp theo giây và hàng ghi bị vô hiệu khi đổi phiên. PUT không tăng view. Chỉ gọi POST /media/playback/:id/view theo [quy tắc media](MEDIA_LOCAL.md).
 
 ### Phản hồi và báo cáo
 

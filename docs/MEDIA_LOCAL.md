@@ -94,3 +94,9 @@ Chỉ gửi POST /media/playback/:id/view khi trình phát thực sự chạy đ
 - npm run test:media dùng moviex_test và Chrome cục bộ qua playwright-core. Đặt CHROME_PATH trong apps/api/.env.test nếu Chrome không ở đường dẫn mặc định Windows. Nếu thiếu Chrome, test trình duyệt được đánh dấu SKIP. Kiểm tra HLS.js bằng tệp npm local. Không cần tải phim hoặc kết nối dịch vụ stream.
 
 Tham khảo [Nest upload](https://docs.nestjs.com/techniques/file-upload), [FFmpeg HLS](https://ffmpeg.org/ffmpeg-formats.html#hls-2) và [HTTP Range](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Range_requests).
+
+## Vòng đời trình phát MovieX
+
+Dùng MP4 mặc định, chọn Auto để dùng manifest hoặc chọn playlist theo độ cao có trong vé. Ưu tiên HLS native. Chỉ import HLS.js ở nhánh MediaSource khi cần. Không suy ra bitrate hiện tại từ nhãn Auto. Video HTML là nguồn xác nhận thời gian, phụ đề, tốc độ và trạng thái phát. Khi lớp điều khiển React lỗi, trả điều khiển cho video. Quyền PiP, âm lượng và toàn màn hình tùy trình duyệt.
+
+Gia hạn trước 60 giây, với TTL dưới 120 giây dùng nửa hạn. Lỗi tải nguồn thử xin lại một lần theo đúng loại vé, sau đó người xem quyết định thử lại hoặc chọn nguồn khác. Khi phát hiện thu quyền, dừng và tháo nguồn. Byte đã tải có thể còn trong bộ đệm tới lúc phát hiện. Không đổi từ quyền tài khoản sang demo khi mất phiên. Khách không gửi lịch sử hoặc view. Không dùng dữ liệu thật khi chạy kiểm thử.

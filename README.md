@@ -179,7 +179,9 @@ Seed tạo 12 phim hư cấu, 9 thể loại, 3 quốc gia, 6 nghệ sĩ và 3 b
 
 **Khách** có thể xem các tập được chủ nội dung cấp quyền demo. Mặc định `DEMO_RIGHTS_JSON=[]` trong `apps/api/.env` nên không phim nào tự mở cho khách, kể cả sau seed hoặc tạo mẫu. Xem [cách kiểm tra và cấp quyền](docs/MEDIA_LOCAL.md#guest-demo). Tài khoản đã xác minh tiếp tục dùng nguồn giới hạn, lịch sử và xem tiếp. Metadata và video vẫn do CMS local quản lý, chưa kết nối TMDB.
 
-Giao diện tối dùng Be Vietnam Pro tự lưu trong bản build, có [giấy phép OFL](apps/web/public/Be-Vietnam-Pro-LICENSE.txt). Chọn poster để xem nhanh, chọn tên phim để mở trang chi tiết. Người đã đăng nhập có thể tiếp tục tập đang xem ngay trên trang chủ. Trên điện thoại, mở **Bộ lọc** để chỉnh điều kiện tìm, nhấn từng điều kiện để bỏ. Trang xem dùng điều khiển video của trình duyệt và dành toàn bộ chiều cao cho video khi nằm ngang trên màn hình thấp.
+Giao diện tối dùng Be Vietnam Pro tự lưu trong bản build, có [giấy phép OFL](apps/web/public/Be-Vietnam-Pro-LICENSE.txt). Chọn poster để xem nhanh, chọn tên phim để mở trang chi tiết. Người đã đăng nhập có thể tiếp tục tập đang xem ngay trên trang chủ. Trên điện thoại, mở **Bộ lọc** để chỉnh điều kiện tìm, nhấn từng điều kiện để bỏ. Trên máy tính, dừng chuột trên thẻ phim hoặc dùng Enter để mở bản xem trước. Trên màn hình cảm ứng, chạm vào ảnh để xem nhanh. Chọn **Áp dụng** sau khi chỉnh bộ lọc trên điện thoại.
+
+Trình phát MovieX dùng video HTML, bắt đầu bằng MP4 và cho phép chọn HLS khi có nguồn phù hợp. Chọn **Tự phát tập sau** nếu muốn đếm ngược 5 giây khi kết thúc. Tốc độ, chất lượng mong muốn và phụ đề được giữ trong lúc chuyển tập. Xem [phím tắt và cách xử lý tiến độ chưa lưu](docs/USER_GUIDE.md#xem-và-tương-tác).
 
 Top 10 và [Xem tất cả](http://localhost:5173/browse?feed=trending) cùng dùng cửa sổ 7 ngày. Mục Phổ biến tính toàn thời gian. Các bộ chọn quản trị lớn hỗ trợ tìm kiếm và phân trang. Khi có thay đổi chưa lưu, chọn ở lại để tiếp tục chỉnh sửa. Trình duyệt có thể hạn chế cảnh báo khi đóng tab.
 

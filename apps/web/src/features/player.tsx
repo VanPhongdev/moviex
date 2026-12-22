@@ -1,78 +1,49 @@
 import { useEffect, useRef, useState } from 'react'
-import { Navigate, Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Monitor, SkipBack, SkipForward } from 'lucide-react'
 import { episodeName } from '../services/presentation'
-import { detail, episodes, me, watch, type Detail, type Settings } from '../services/models'
-import {
-  ApiError,
-  invalidate,
-  message,
-  request,
-  scope,
-  signIn,
-  toast,
-  useData,
-  useSession,
-} from '../services/session'
-import { Button, Result } from '../ui'
+import { detail, watch, type Detail, type Settings } from '../services/models'
+import { ApiError, request, scope, signIn, toast, useData, useSession } from '../services/session'
+import { Button, Modal, Result } from '../ui'
 import { Report } from './detail'
-
-type Ticket = {
-  movieSlug: string
-  expiresIn: number
-  durationSeconds: number
-  sources: { type: string; height: number | null; url: string }[]
-  subtitles: { language: string; label: string; url: string }[]
-}
-type Resume = { revision: number; resumeSeconds: number; completed: boolean; durationSeconds: number }
-export const resumeAt = (row: Resume) =>
-  row.completed ? 0 : Math.max(0, Math.min(row.resumeSeconds, row.durationSeconds))
-const history = me + '/history/'
-let writes = Promise.resolve()
-export function saver(id: string, initial: Resume, conflict: () => void) {
-  let revision = initial.revision,
-    last = -1,
-    stopped = false
-  const epoch = useSession.getState().epoch
-  return (time: number) => {
-    const seconds = Math.max(0, Math.min(initial.durationSeconds, Math.floor(time)))
-    if (!Number.isFinite(seconds) || seconds === last || stopped) return
-    last = seconds
-    writes = writes.then(async () => {
-      if (stopped || useSession.getState().epoch !== epoch) return
-      try {
-        const updated = await request<Resume>(history + id, 'PUT', { seconds, revision }, true)
-        revision = updated.revision
-        void invalidate(me + '/history', me + '/continue-watching', me + '/stats', me + '/recommendations')
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 409) {
-          stopped = true
-          conflict()
-          toast('Tiến độ đã thay đổi ở thiết bị khác. Hãy tải lại.')
-        } else {
-          last = -1
-          toast(message(error))
-        }
-      }
-    })
-  }
-}
+import { Deck, NativeFallback } from './Deck'
+import {
+  defaults,
+  readResume,
+  renewalDelay,
+  resolveSource,
+  resumeAt,
+  saver,
+  type Intent,
+  type Resume,
+  type Ticket,
+} from './playback'
+export { resumeAt } from './playback'
 const grant = (id: string, guest: boolean, signal?: AbortSignal) =>
-  request<Ticket>('/episodes/' + id + (guest ? '/demo-playback' : '/playback'), 'POST', undefined, !guest, signal)
+  request<Ticket>(
+    '/episodes/' + id + (guest ? '/demo-playback' : '/playback'),
+    'POST',
+    undefined,
+    !guest,
+    signal,
+  )
+
 export default function Player() {
   const id = encodeURIComponent(useParams().episodeId ?? '')
-  const guest = !useSession(s => s.user)
+  const guest = !useSession((s) => s.user)
+  const [intent, set] = useState(defaults)
   const [attempt, retry] = useState(0)
+  const autoplay = useRef('')
   const query = useQuery({
     queryKey: [...scope('player/' + id, true), attempt],
     gcTime: 0,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: async ({ signal }) => {
-      if (!guest) await writes
       const ticket = await grant(id, guest, signal)
-      if (guest) return { ticket, initial: { revision: 0, resumeSeconds: 0, completed: false, durationSeconds: ticket.durationSeconds } }
-      const initial = await request<Resume>(history + id, 'GET', undefined, true, signal)
+      const initial = guest
+        ? { revision: 0, resumeSeconds: 0, completed: false, durationSeconds: ticket.durationSeconds }
+        : await readResume(id, signal)
       return { ticket, initial }
     },
   })
@@ -81,323 +52,550 @@ export default function Player() {
   return (
     <div className="watchPage">
       <Result query={query}>
-        {(data) => <Screen key={id + ':' + attempt} id={id} {...data} reload={() => retry((n) => n + 1)} />}
+        {(data) => (
+          <Screen
+            key={id + ':' + attempt}
+            id={id}
+            {...data}
+            intent={intent}
+            start={autoplay.current === id}
+            prepare={(target) => {
+              autoplay.current = target
+            }}
+            update={(patch) => set((i) => ({ ...i, ...patch }))}
+            reload={() => {
+              autoplay.current = ''
+              retry((n) => n + 1)
+            }}
+          />
+        )}
       </Result>
     </div>
   )
 }
+
 function Screen({
   id,
   ticket,
   initial,
+  intent,
+  update,
+  start,
+  prepare,
   reload,
 }: {
   id: string
   ticket: Ticket
   initial: Resume
+  intent: Intent
+  update: (patch: Partial<Intent>) => void
+  start: boolean
+  prepare: (id: string) => void
   reload: () => void
 }) {
-  const guest = !useSession(s => s.user)
+  const guest = !useSession((s) => s.user)
   const navigate = useNavigate()
-  const info = useData<Detail>('/movies/' + ticket.movieSlug)
+  const movie = useData<Detail>('/movies/' + ticket.movieSlug).data
   const settings = useData<Settings>('/settings/public')
-  const all = episodes(info.data).filter(e => !guest || e.demoPlayable)
-  const label = (e: (typeof all)[number]) => {
-    const seasons = info.data?.seasons
-    const season = seasons?.find(s => s.episodes.some(item => item.id === e.id))
-    return (season && seasons!.length > 1 ? 'Mùa ' + season.number + ' · ' : '') + episodeName(e)
-  }
+  const all =
+    movie?.seasons.flatMap((s) =>
+      s.episodes.map((e) => ({ ...e, season: s.number, allowed: e.playable && (!guest || e.demoPlayable) })),
+    ) ?? []
+  const label = (e: (typeof all)[number]) =>
+    (movie && movie.seasons.length > 1 ? 'Mùa ' + e.season + ' · ' : '') + episodeName(e)
   const index = all.findIndex((e) => e.id === id)
   const previous = all[index - 1],
     next = index >= 0 ? all[index + 1] : undefined
   const video = useRef<HTMLVideoElement>(null)
-  const [wide, theatre] = useState(false)
-  const continued = useLocation().state?.autoNext === true
-  const [auto, setAuto] = useState<boolean>(continued)
-  const autoNext = auto
-  const [source, choose] = useState('MP4')
-  const [speed, rate] = useState(1)
-  const [error, fail] = useState('')
-  const [buffer, busy] = useState(true)
-  const [hls, support] = useState(false)
-  const [stale, block] = useState(false)
-  const [save] = useState(() => guest ? () => {} : saver(id, initial, () => block(true)))
-  const active = useRef(false)
-  const offset = useRef(resumeAt(initial))
-  const resume = useRef(continued)
-  const firstAutoPlay = useRef(continued)
-  const counted = useRef(false)
-  const movie = info.data
-  function seek(delta: number) {
-    const el = video.current!
-    el.currentTime = Math.min(el.duration || ticket.durationSeconds, Math.max(0, el.currentTime + delta))
+  const active = useRef(false),
+    mounted = useRef(false),
+    offset = useRef(resumeAt(initial)),
+    resume = useRef(start)
+  const [paused, pause] = useState(true)
+  const [error, fail] = useState(''),
+    [issue, warn] = useState('')
+  const [buffer, busy] = useState(false),
+    [offline, disconnect] = useState(!navigator.onLine)
+  const [denied, revoke] = useState(false),
+    [attempt, retry] = useState(0)
+  const invalidated = useRef(false)
+  const [count, seconds] = useState<number>()
+  const [engine, support] = useState(true)
+  const [saving, flush] = useState(false)
+  const [ask, confirm] = useState(false)
+  const [ended, finish] = useState(false)
+  const generation = useRef(0)
+  const reconnect = useRef(false)
+  const pendingPosition = useRef<number | undefined>(undefined)
+  const [save] = useState(() =>
+    guest
+      ? async () => true
+      : saver(id, initial, (text) => {
+          if (mounted.current) warn(text)
+        }),
+  )
+  const { list, stream, effective } = resolveSource(ticket.sources, intent.quality, engine)
+  const blocker = useBlocker(!guest && !denied)
+  const switching = blocker.state === 'blocked'
+  const cancel = () => seconds(undefined)
+  function move() {
+    if (next?.allowed && !switching && !denied) {
+      cancel()
+      prepare(next.id)
+      navigate(watch(next.id))
+    }
+  }
+  function persist(repeat = false) {
+    const el = video.current
+    if (el && active.current) pendingPosition.current = el.ended ? ticket.durationSeconds : el.currentTime
+    return pendingPosition.current === undefined
+      ? Promise.resolve(true)
+      : save(pendingPosition.current, repeat)
   }
   useEffect(() => {
-    const el = video.current!
-    let mounted = true
-    const controller = new AbortController()
-    const renew = setInterval(
-      () =>
-        grant(id, guest, controller.signal).catch(() => {
-          if (mounted) fail('Không gia hạn được quyền phát.')
-        }),
-      Math.max(ticket.expiresIn / 2, ticket.expiresIn - 60) * 1000,
-    )
-    function persist() {
-      if (active.current) save(el.currentTime)
-    }
-    const interval = setInterval(() => {
-      if (!el.paused) persist()
-    }, 15000)
-    let sending = false,
-      played = 0
-    const threshold = Math.min(30, ticket.durationSeconds / 2)
-    const views = guest ? undefined : setInterval(async () => {
-      if (el.paused || el.readyState < 2 || counted.current) return
-      played += 0.5
-      if (played < threshold || sending) return
-      sending = true
-      try {
-        const result = await fetch('/media/playback/' + id + '/view', {
-          method: 'POST',
-          signal: controller.signal,
-        })
-        counted.current = result.ok
-        if (!result.ok && result.status !== 409) played = 0
-      } catch {
-        played = 0
-      } finally {
-        sending = false
-      }
-    }, 500)
-    function key(e: KeyboardEvent) {
-      if (
-        e.ctrlKey ||
-        e.metaKey ||
-        e.altKey ||
-        (e.target as HTMLElement)?.closest('input,textarea,button,select,a,video,dialog,[contenteditable]') ||
-        document.querySelector('dialog[open]')
-      )
-        return
-      switch (e.key.toLowerCase()) {
-        case ' ':
-        case 'k':
-          if (el.paused) void el.play().catch(() => toast('Hãy nhấn phát'))
-          else el.pause()
-          break
-        case 'arrowleft':
-          seek(-10)
-          break
-        case 'arrowright':
-          seek(10)
-          break
-        case 'm':
-          el.muted = !el.muted
-          break
-        case 'f':
-          if (document.fullscreenEnabled)
-            void el.requestFullscreen().catch(() => toast('Không thể mở toàn màn hình'))
-          break
-        case 't':
-          theatre((v) => !v)
-          break
-        default:
-          return
-      }
-      e.preventDefault()
-    }
-    window.addEventListener('keydown', key)
-    window.addEventListener('pagehide', persist)
+    if (blocker.state !== 'blocked') return
+    let ignore = false
+    cancel()
+    video.current?.pause()
+    flush(true)
+    void persist().then((ok) => {
+      if (ignore) return
+      flush(false)
+      if (ok) blocker.proceed()
+      else confirm(true)
+    })
     return () => {
-      mounted = false
-      persist()
-      controller.abort()
-      clearInterval(renew)
-      clearInterval(interval)
-      clearInterval(views)
-      window.removeEventListener('pagehide', persist)
-      window.removeEventListener('keydown', key)
+      ignore = true
     }
-  }, [id, save, ticket, guest])
+  }, [blocker])
+  useEffect(() => {
+    if (count === undefined) return
+    if (!intent.auto || document.hidden || !next?.allowed || error || denied || issue || offline) {
+      cancel()
+      return
+    }
+    if (count === 0) {
+      move()
+      return
+    }
+    const timer = setTimeout(() => seconds(count - 1), 1000)
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancel()
+    }
+    document.addEventListener('keydown', escape)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [count, next?.allowed, intent.auto, denied, error, issue, offline])
   useEffect(() => {
     const el = video.current!
-    let disposed = false,
-      destroy = () => {}
-    busy(true)
-    fail('')
-    const native = !!el.canPlayType('application/vnd.apple.mpegurl')
+    invalidated.current = false
+    prepare('')
+    mounted.current = true
+    const controller = new AbortController()
+    let renew = 0,
+      played = 0,
+      sent = false,
+      sending = false
+    function schedule(ttl: number) {
+      renew = window.setTimeout(async () => {
+        if (invalidated.current) return
+        try {
+          const ticket = await grant(id, guest, controller.signal)
+          if (!controller.signal.aborted) schedule(ticket.expiresIn)
+        } catch (e) {
+          if (controller.signal.aborted || invalidated.current) return
+          if (e instanceof ApiError && [401, 403, 404, 503].includes(e.status)) revoke(true)
+          else fail('Không gia hạn được quyền phát.')
+        }
+      }, renewalDelay(ttl))
+    }
+    schedule(ticket.expiresIn)
+    const interval = setInterval(() => {
+      if (!el.paused) void persist()
+    }, 15000)
+    const threshold = Math.min(30, ticket.durationSeconds / 2)
+    const views = guest
+      ? undefined
+      : setInterval(async () => {
+          if (invalidated.current || el.paused || el.readyState < 2 || sent || el.seeking) return
+          played += 0.5
+          if (played < threshold || sending) return
+          sending = true
+          try {
+            const r = await fetch('/media/playback/' + id + '/view', {
+              method: 'POST',
+              signal: controller.signal,
+            })
+            sent = r.ok
+            if (!sent && r.status !== 409) played = 0
+          } catch {
+            played = 0
+          } finally {
+            sending = false
+          }
+        }, 500)
+    function hide() {
+      if (document.hidden) {
+        cancel()
+        void persist()
+      }
+    }
+    function leave() {
+      void persist()
+    }
+    function online() {
+      disconnect(!navigator.onLine)
+      if (!navigator.onLine) cancel()
+    }
+    function size() {
+      el.parentElement?.style.setProperty('--vh', (window.visualViewport?.height ?? innerHeight) + 'px')
+    }
+    size()
+    window.visualViewport?.addEventListener('resize', size)
+    window.addEventListener('online', online)
+    window.addEventListener('offline', online)
+    window.addEventListener('pagehide', leave)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      mounted.current = false
+      invalidated.current = true
+      controller.abort()
+      clearTimeout(renew)
+      clearInterval(interval)
+      clearInterval(views)
+      window.visualViewport?.removeEventListener('resize', size)
+      window.removeEventListener('online', online)
+      window.removeEventListener('offline', online)
+      window.removeEventListener('pagehide', leave)
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [id, guest, ticket])
+  useEffect(() => {
+    if (denied) {
+      invalidated.current = true
+      video.current?.pause()
+      return
+    }
+    const el = video.current!
+    const epoch = ++generation.current
+    const controller = new AbortController()
+    let destroy = () => {},
+      waiting = 0,
+      timeout = 0
+    const valid = () => generation.current === epoch
+    function clear() {
+      clearTimeout(waiting)
+      clearTimeout(timeout)
+      busy(false)
+    }
+    function wait() {
+      clear()
+      waiting = window.setTimeout(() => busy(true), 300)
+      const time = el.currentTime
+      timeout = window.setTimeout(() => {
+        if (valid() && time === el.currentTime) fail('Video không tiến triển. Hãy thử lại hoặc đổi nguồn.')
+      }, 10000)
+    }
+    function ready() {
+      clear()
+      if (!el.error) fail('')
+    }
+    function metadata() {
+      if (!valid()) return
+      el.currentTime = Math.min(offset.current, el.duration || ticket.durationSeconds)
+      try {
+        el.playbackRate = intent.speed
+      } catch {
+        el.playbackRate = 1
+        toast('Tốc độ không hỗ trợ, đang dùng 1×')
+      }
+      try {
+        el.volume = intent.volume
+      } catch {
+        /* Thiết bị quản lý âm lượng. */
+      }
+      el.muted = intent.muted
+      if (resume.current) {
+        resume.current = false
+        void el.play().catch(() => {
+          if (valid()) toast('Nhấn Phát để tiếp tục')
+        })
+      }
+    }
+    async function refresh() {
+      clear()
+      if (controller.signal.aborted || reconnect.current || !navigator.onLine) {
+        if (valid()) fail('Nguồn phát không khả dụng.')
+        return
+      }
+      reconnect.current = true
+      try {
+        await grant(id, guest, controller.signal)
+        if (valid()) retry((n) => n + 1)
+      } catch (e) {
+        if (!valid()) return
+        if (e instanceof ApiError && [401, 403, 404, 503].includes(e.status)) revoke(true)
+        else fail('Không thể kiểm tra quyền phát.')
+      }
+    }
     async function attach() {
-      const stream = ticket.sources.find(
-        (s) =>
-          (s.type === 'MP4' && source === 'MP4') ||
-          (s.type === 'HLS_MASTER' && source === 'Auto') ||
-          (s.type === 'HLS_VARIANT' && String(s.height) === source),
-      )
-      if (!stream) throw new Error()
-      support(native || typeof MediaSource !== 'undefined')
-      if (source === 'MP4' || native) {
+      fail('')
+      wait()
+      if (!stream) {
+        fail('Không có nguồn phù hợp.')
+        return
+      }
+      const native = el.canPlayType('application/vnd.apple.mpegurl')
+      support(!!native || typeof MediaSource !== 'undefined')
+      if (effective === 'MP4' || native) {
         el.src = stream.url
         return
       }
       const { default: Hls } = await import('hls.js')
-      if (disposed) return
+      if (!valid()) return
       if (!Hls.isSupported()) {
         support(false)
-        throw new Error()
+        return
       }
       const instance = new Hls()
       destroy = () => instance.destroy()
-      instance.on(Hls.Events.ERROR, (_, data) => {
-        if (data.fatal && !disposed) fail('Không thể phát HLS. Hãy thử MP4.')
+      instance.on(Hls.Events.ERROR, (_, event) => {
+        if (valid() && event.fatal) void refresh()
       })
       instance.loadSource(stream.url)
       instance.attachMedia(el)
     }
+    el.addEventListener('waiting', wait)
+    el.addEventListener('playing', ready)
+    el.addEventListener('canplay', ready)
+    el.addEventListener('loadedmetadata', metadata)
+    el.addEventListener('error', refresh)
     void attach().catch(() => {
-      if (!disposed && source !== 'MP4') fail('Không thể mở nguồn phát.')
+      if (valid()) fail('Không thể phát HLS. Thử MP4.')
     })
     return () => {
-      disposed = true
-      if (el.readyState > 0) offset.current = el.currentTime
-      resume.current = !el.paused
+      generation.current++
+      controller.abort()
+      clear()
+      el.removeEventListener('waiting', wait)
+      el.removeEventListener('playing', ready)
+      el.removeEventListener('canplay', ready)
+      el.removeEventListener('loadedmetadata', metadata)
+      el.removeEventListener('error', refresh)
+      if (el.readyState > 0) {
+        offset.current = el.currentTime
+        resume.current = !el.paused
+      } else if (active.current && pendingPosition.current !== undefined)
+        offset.current = pendingPosition.current
       active.current = false
       destroy()
       el.pause()
       el.removeAttribute('src')
       el.load()
     }
-  }, [ticket, source])
+  }, [id, stream, attempt, guest, denied])
+  useEffect(() => {
+    const tracks = video.current!.textTracks
+    for (const track of Array.from(tracks))
+      track.mode = track.language === intent.language ? 'showing' : 'disabled'
+  }, [intent.language, stream, attempt])
   return (
-    <section className={'stack player ' + (wide ? 'wide' : '')}>
-      <h1><Link to={detail(ticket.movieSlug)}>
-        ‹ {movie?.title ?? 'Chi tiết phim'} {all[index]?.number ? ' · ' + label(all[index]) : ''}
-      </Link></h1>
-      <div className="relative bg-black screen">
+    <section className={'stack player ' + (intent.wide ? 'wide' : '')}>
+      <h1>
+        <Link to={detail(ticket.movieSlug)}>
+          ‹ {movie?.title ?? 'Chi tiết phim'} {all[index] ? ' · ' + label(all[index]) : ''}
+        </Link>
+      </h1>
+      <div className="relative bg-black screen" tabIndex={0} role="region" aria-label="Điều khiển phim">
         <video
           controls
           playsInline
           ref={video}
           aria-label="Trình phát MovieX"
           preload="auto"
-          onLoadedMetadata={(e) => {
-            const el = e.currentTarget
-            el.currentTime = offset.current
-            el.playbackRate = speed
-            if (resume.current) {
-              resume.current = false
-              if (firstAutoPlay.current) {
-                el.muted = true
-                firstAutoPlay.current = false
-              }
-              void el.play().catch(() => toast('Nhấn phát để tiếp tục'))
-            }
+          onTimeUpdate={(e) => {
+            if (active.current) pendingPosition.current = e.currentTarget.currentTime
           }}
           onPlaying={() => {
-            busy(false)
+            pause(false)
             active.current = true
+            finish(false)
+            cancel()
           }}
-          onWaiting={() => busy(true)}
-          onCanPlay={() => busy(false)}
-          onError={(e) => {
-            if (e.currentTarget.error) fail('Nguồn phát không khả dụng.')
+          onPause={() => {
+            pause(true)
+            void persist()
           }}
-          onPause={(e) => {
-            if (active.current) save(e.currentTarget.currentTime)
+          onSeeking={() => {
+            cancel()
+            finish(false)
           }}
           onSeeked={(e) => {
-            if (active.current) save(e.currentTarget.currentTime)
+            if (!active.current && Math.abs(e.currentTarget.currentTime - offset.current) > 0.1)
+              active.current = true
+            void persist()
           }}
-          onEnded={() => {
-            save(ticket.durationSeconds)
-            if (autoNext && next && !stale) navigate(watch(next.id), { state: { autoNext: true } })
+          onEnded={async () => {
+            finish(true)
+            const ok = await save(ticket.durationSeconds)
+            if (
+              ok &&
+              mounted.current &&
+              video.current?.ended &&
+              intent.auto &&
+              next?.allowed &&
+              !document.hidden
+            )
+              seconds(5)
           }}
         >
-          {ticket.subtitles.map((s) => (
-            <track key={s.url} kind="subtitles" src={s.url} label={s.label} srcLang={s.language} />
-          ))}
+          {!denied &&
+            ticket.subtitles.map((s) => (
+              <track key={s.url} kind="subtitles" src={s.url} label={s.label} srcLang={s.language} />
+            ))}
         </video>
-        {buffer && !error && (
-          <span role="status" className="absolute top-3 left-3 pointer-events-none">
-            Đang tải video…
-          </span>
+        {!denied && (
+          <NativeFallback video={video}>
+            <Deck
+              video={video}
+              intent={intent}
+              update={update}
+              sources={list}
+              quality={effective}
+              tracks={ticket.subtitles}
+              choose={(quality) => {
+                reconnect.current = false
+                cancel()
+                update({ quality })
+              }}
+              pinned={buffer || !!error || offline || count !== undefined}
+              paused={paused}
+              cancel={cancel}
+            />
+          </NativeFallback>
+        )}
+        {(offline || buffer || error || denied) && (
+          <div role="status" className="playState">
+            {denied ? 'Quyền phát đã bị thu hồi.' : offline ? 'Đang ngoại tuyến' : error || 'Đang tải video…'}
+            {!denied && error && !offline && (
+              <Button
+                onClick={() => {
+                  reconnect.current = false
+                  retry((n) => n + 1)
+                }}
+              >
+                Thử lại
+              </Button>
+            )}
+          </div>
+        )}
+        {count !== undefined && (
+          <div className="playState">
+            Tập sau trong {count}s <Button onClick={cancel}>Hủy</Button>
+            <Button className="primary" onClick={move}>
+              Xem ngay
+            </Button>
+          </div>
         )}
       </div>
-      {(error || stale) && (
-        <p role="alert">
-          {error || 'Tiến độ đã thay đổi, tạm dừng lưu.'} <Button onClick={reload}>Tải lại</Button>
+      {effective !== intent.quality && (
+        <p>
+          Thiếu {intent.quality}. Đang dùng {effective || 'nguồn dự phòng'}.
         </p>
       )}
-      <div className="row">
-        {previous && (
-          <Link className="btn" to={watch(previous.id)}>
-            <SkipBack />
-            Tập trước
-          </Link>
-        )}
-        <Button onClick={() => seek(-10)}>−10 giây</Button>
-        <Button onClick={() => seek(10)}>+10 giây</Button>
-        <select
-          aria-label="Tốc độ"
-          value={speed}
-          onChange={(e) => {
-            rate(+e.target.value)
-            video.current!.playbackRate = +e.target.value
+      {intent.language && !ticket.subtitles.some((t) => t.language === intent.language) && (
+        <p>Tập này không có phụ đề đã chọn. CC tắt.</p>
+      )}
+      {issue && (
+        <p role="alert">
+          {issue} <Button onClick={() => void persist(true)}>Thử lưu</Button>{' '}
+          <Button onClick={reload}>Tải lại</Button>
+        </p>
+      )}
+      {ask && blocker.state === 'blocked' && (
+        <Modal
+          title="Tiến độ chưa lưu"
+          close={() => {
+            confirm(false)
+            blocker.reset()
           }}
         >
-          {[0.5, 0.75, 1, 1.25, 1.5, 2].map((n) => (
-            <option value={n} key={n}>
-              {n}×
-            </option>
-          ))}
-        </select>
-        <select aria-label="Chất lượng" value={source} onChange={(e) => choose(e.target.value)}>
-          <option>MP4</option>
-          {hls && <option value="Auto">Auto · HLS</option>}
-          {hls &&
-            ticket.sources
-              .filter((s) => s.type === 'HLS_VARIANT')
-              .map((s) => (
-                <option key={s.url} value={String(s.height)}>
-                  {s.height}p
-                </option>
-              ))}
-        </select>
-        <Button aria-pressed={wide} onClick={() => theatre(!wide)}>
-          <Monitor />
-          Rạp phim
-        </Button>
-        {document.pictureInPictureEnabled && (
+          <p>{issue}</p>
           <Button
-            onClick={() =>
-              void (
-                document.pictureInPictureElement
-                  ? document.exitPictureInPicture()
-                  : video.current!.requestPictureInPicture()
-              ).catch(() => toast('Không thể mở cửa sổ nổi'))
-            }
+            onClick={() => {
+              confirm(false)
+              blocker.reset()
+            }}
           >
-            PiP
+            Ở lại
           </Button>
-        )}
-        {next && (
+          <Button
+            disabled={saving}
+            onClick={async () => {
+              flush(true)
+              if (await persist(true)) blocker.proceed()
+              flush(false)
+            }}
+          >
+            Thử lại
+          </Button>
+          <Button onClick={() => blocker.proceed()}>Rời và bỏ mốc</Button>
+        </Modal>
+      )}
+      <div className="row">
+        {all.length > 0 && (
           <>
-            <Link className="btn" to={watch(next.id)}>
+            <Button
+              disabled={!previous?.allowed || switching || denied}
+              title={previous && label(previous)}
+              onClick={() => navigate(watch(previous.id))}
+            >
+              Tập trước
+            </Button>
+            <Button
+              disabled={!next?.allowed || switching || denied}
+              title={next && label(next)}
+              onClick={() => next && navigate(watch(next.id))}
+            >
               Tập sau
-              <SkipForward />
-            </Link>
+            </Button>
             <label>
-              <input type="checkbox" checked={autoNext} onChange={(e) => setAuto(e.target.checked)} /> Tự phát
-              tập sau{settings.data?.VIDEO.autoplayNext ? ' (đề xuất)' : ''}
+              <input
+                type="checkbox"
+                checked={intent.auto}
+                onChange={(e) => update({ auto: e.target.checked })}
+              />{' '}
+              Tự phát tập sau{settings.data?.VIDEO.autoplayNext ? ' (đề xuất)' : ''}
             </label>
           </>
         )}
         {!guest && movie && <Report id={movie.id} />}
+        {ended && !next?.allowed && (
+          <Link className="btn primary" to={detail(ticket.movieSlug)}>
+            Về chi tiết
+          </Link>
+        )}
       </div>
-      {all.length > 1 && <div className="row episodeList" aria-label="Chọn tập">
-        {all.map(e => <Link key={e.id} className="btn" aria-current={e.id === id ? 'page' : undefined} to={watch(e.id)}>{label(e)}</Link>)}
-      </div>}
+      {all.length > 0 && (
+        <div className="row episodeList" aria-label="Chọn tập">
+          {all.map((e) => (
+            <Button
+              key={e.id}
+              disabled={!e.allowed || switching || denied || e.id === id}
+              aria-current={e.id === id ? 'page' : undefined}
+              onClick={() => navigate(watch(e.id))}
+            >
+              {label(e)}
+              {!e.allowed ? ' · Khóa' : ''}
+            </Button>
+          ))}
+        </div>
+      )}
       <p className="muted">
-        K phát hoặc dừng · ← → tua 10 giây · M bật/tắt tiếng · F toàn màn hình · T rạp phim
+        Space/K phát hoặc dừng · ← → tua 10 giây · ↑ ↓ âm lượng · M bật/tắt tiếng · F toàn màn hình · T rạp
+        phim
       </p>
     </section>
   )

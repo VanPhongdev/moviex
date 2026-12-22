@@ -102,3 +102,9 @@ Dùng Be Vietnam Pro 400/600/800 với WOFF2 Latin và Vietnamese từ Fontsourc
 Ảnh CMS công khai được ưu tiên. Adapter presentation.ts ánh xạ bộ minh họa có sẵn theo khóa bất biến của mười bản ghi seed trong prisma/catalog.ts, không phân tích slug hoặc sắp lại thứ tự API. Không dùng ảnh của bản tham chiếu trong ứng dụng. Trạng thái phát và trailer độc lập.
 
 Quick View tải chi tiết khi mở, dùng dialog native và giữ URL danh sách. Giao diện dùng cùng bộ nhớ đệm phân theo phiên cho lịch sử trên chi tiết và hộp thoại. Header và thanh dưới không dựng trên watch. Dùng native controls, không thay máy phát hoặc cấp quyền. Metadata phụ thuộc route được tạo trong DOM, HTML tĩnh có mặc định noindex cho tới khi xác định trang công khai.
+
+## Điều hướng và phiên xem
+
+Dùng key của React Router và epoch tài khoản để nhớ vị trí trang, thẻ và kệ trong RAM. Khi POP, tải lại kệ đã hiện và phục hồi focus với preventScroll. Điều hướng nội bộ phần quản trị vẫn do dirty blocker hiện có xử lý. Preview là portal không modal, Quick View dùng dialog native và khóa nền. Dùng pointerType để tách chuột và cảm ứng.
+
+Giữ lựa chọn ở Player phía trên Screen của từng tập. Chỉ phiên phát hiện tại giữ lựa chọn này. Mỗi nguồn có vòng đời riêng, hủy fetch, listener và instance HLS khi đổi nguồn. Hàng ghi lịch sử tuần tự kiểm epoch, chặn tiếp khi revision xung đột. Không có schema, migration, endpoint hay dependency runtime mới.

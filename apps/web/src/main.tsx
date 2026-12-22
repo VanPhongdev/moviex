@@ -1,4 +1,6 @@
 import { DocumentHead } from './DocumentHead'
+import { useRef } from 'react'
+import { Navigation } from './Navigation'
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -68,8 +70,14 @@ function Header({ settings }: { settings?: Settings }) {
   }, [])
   useEffect(() => {
     open('')
-    window.scrollTo(0, 0)
+
   }, [pathname, search])
+  useEffect(() => {
+    const mq = matchMedia('(max-width: 1023px)')
+    const close = () => open('')
+    mq.addEventListener('change',close)
+    return () => mq.removeEventListener('change',close)
+  }, [])
   const links = nav.map(([path, label]) => (
     <NavLink key={path} to={path}>
       {label}
@@ -209,6 +217,7 @@ function Shell() {
       main?.focus({preventScroll:true})
       main?.scrollIntoView({block:'start'})
     }}>Bỏ qua điều hướng</a>
+    <Navigation />
     <DocumentHead />
     <App />
   </>
@@ -217,8 +226,13 @@ function Content({children}: {children: ReactNode}) {
   return <main id="content" tabIndex={-1}>{children}</main>
 }
 function App() {
-  const { ready, error, epoch } = useSession()
+  const { ready, error, epoch, user } = useSession()
+  const viewer = useRef<string|undefined>(undefined)
   const { pathname } = useLocation()
+  useEffect(()=>{
+    if(!pathname.startsWith('/watch/'))viewer.current=undefined
+    else if(user)viewer.current=user.id
+  },[pathname,user])
   const settings = useData<Settings>('/settings/public', false, true, 60000)
   const notice = useToast((s) => s.message)
   useEffect(() => {
@@ -255,13 +269,14 @@ function App() {
       </Boundary></Content>
     )
   const watch = pathname.startsWith('/watch/')
+  if(watch && viewer.current && viewer.current!==user?.id)return <Navigate replace to={signIn()}/>
   const maintenance =
     settings.data?.MAINTENANCE && /^\/(?:$|movies|movie\/|watch\/|series|search|browse)/.test(pathname)
   return (
     <>
       {!watch && <Header settings={settings.data} />}
       <Content>
-      <Boundary key={pathname + epoch}>
+      <Boundary key={(watch ? 'watch' : pathname) + epoch}>
         {maintenance ? (
           <Empty>
             <h1>MovieX đang bảo trì.</h1> <Button onClick={() => settings.refetch()}>Kiểm tra lại</Button>

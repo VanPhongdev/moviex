@@ -1,5 +1,9 @@
 import {
-  lazy, Suspense, useId, useLayoutEffect, useEffect,
+  lazy,
+  Suspense,
+  useId,
+  useLayoutEffect,
+  useEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -7,9 +11,11 @@ import {
   type ReactNode,
 } from 'react'
 import { artwork, availability } from './services/presentation'
-import { Link, useNavigate } from 'react-router-dom'
+import { Preview, usePreview } from './features/Preview'
+import { focusElement, loadedShelf } from './Navigation'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
-import { useQuery, useMutation, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, useMutation, useIsMutating, type UseQueryResult } from '@tanstack/react-query'
 import { detail, me, type Film, type Page } from './services/models'
 import {
   cache,
@@ -36,32 +42,94 @@ export function Field({
   return (
     <label>
       {label}
-      <input aria-label={label} {...props} type={reveal ? 'text' : props.type} aria-describedby={error ? id : undefined} aria-invalid={!!error} />
-      {props.type === 'password' && <button type="button" className="reveal" aria-label={'Hiện ' + label} aria-pressed={reveal} onClick={() => toggle(!reveal)}>{reveal ? 'Ẩn' : 'Hiện'}</button>}
-      {error && <small id={id} role="alert">{error}</small>}
+      <input
+        aria-label={label}
+        {...props}
+        type={reveal ? 'text' : props.type}
+        aria-describedby={error ? id : undefined}
+        aria-invalid={!!error}
+      />
+      {props.type === 'password' && (
+        <button
+          type="button"
+          className="reveal"
+          aria-label={'Hiện ' + label}
+          aria-pressed={reveal}
+          onClick={() => toggle(!reveal)}
+        >
+          {reveal ? 'Ẩn' : 'Hiện'}
+        </button>
+      )}
+      {error && (
+        <small id={id} role="alert">
+          {error}
+        </small>
+      )}
     </label>
   )
 }
 export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const outside = useRef(false)
+  const onBackdrop = (e: React.PointerEvent<HTMLDialogElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return (
+      e.target === e.currentTarget &&
+      (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+    )
+  }
   useLayoutEffect(() => {
     const dialog = ref.current!
     const trigger = document.activeElement
+    const url = location.href
+    const rail = trigger?.closest('.rail, .cards')
+    const fallback = trigger?.closest('.card')?.nextElementSibling?.querySelector<HTMLElement>('.cover')
     dialog.showModal()
+    focusElement(dialog.querySelector('button'))
     return () => {
       dialog.close()
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true })
+      queueMicrotask(() => {
+        if (location.href !== url || document.querySelector('dialog[open]')) return
+        focusElement(
+          trigger instanceof HTMLElement && trigger.isConnected && trigger !== document.body
+            ? trigger
+            : fallback?.isConnected
+              ? fallback
+              : rail?.isConnected
+                ? rail.querySelector('h2,.cover')
+                : document.querySelector('main h1'),
+        )
+      })
     }
   }, [])
   return (
     <dialog
       ref={ref}
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
       aria-label={title}
-      onClick={(e) => {
-        if (e.target === ref.current) {
-          const rect = e.currentTarget.getBoundingClientRect()
-          if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) close()
+      onPointerDown={(e) => {
+        outside.current = onBackdrop(e)
+      }}
+      onPointerCancel={() => {
+        outside.current = false
+      }}
+      onPointerUp={(e) => {
+        if (outside.current && onBackdrop(e) && !e.currentTarget.querySelector('form')) close()
+        outside.current = false
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Tab') return
+        const list = Array.from(
+          e.currentTarget.querySelectorAll<HTMLElement>(
+            'button:enabled,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex="0"]',
+          ),
+        ).filter((x) => x.getClientRects().length)
+        if (e.target === (e.shiftKey ? list[0] : list.at(-1))) {
+          e.preventDefault()
+          focusElement(e.shiftKey ? list.at(-1) : list[0])
         }
       }}
     >
@@ -97,14 +165,30 @@ export function Result<T>({
   children: (data: T) => ReactNode
 }) {
   if (query.isPaused && query.data === undefined)
-    return <Empty>Đang ngoại tuyến. Dữ liệu sẽ tự tải khi có mạng. <Button onClick={() => query.refetch()}>Thử lại</Button></Empty>
-  if (query.isError)
+    return (
+      <Empty>
+        Đang ngoại tuyến. Dữ liệu sẽ tự tải khi có mạng.{' '}
+        <Button onClick={() => query.refetch()}>Thử lại</Button>
+      </Empty>
+    )
+  if (query.isError && query.data === undefined)
     return (
       <Empty>
         {message(query.error)} <Button onClick={() => query.refetch()}>Thử lại</Button>
       </Empty>
     )
-  return query.isPending ? <Skeleton /> : children(query.data)
+  return query.isPending || query.data === undefined ? (
+    <Skeleton />
+  ) : (
+    <>
+      {query.isError && (
+        <p role="status">
+          Dữ liệu chưa cập nhật. <Button onClick={() => query.refetch()}>Thử lại</Button>
+        </p>
+      )}
+      {children(query.data)}
+    </>
+  )
 }
 export function Pager({
   page,
@@ -127,7 +211,12 @@ export function Pager({
     </div>
   )
 }
-type Pending = { id: string; signal: AbortSignal; resolve: (v: { bookmarked: boolean }) => void; reject: (e: unknown) => void }
+type Pending = {
+  id: string
+  signal: AbortSignal
+  resolve: (v: { bookmarked: boolean }) => void
+  reject: (e: unknown) => void
+}
 const batches = new Map<number, Pending[]>()
 
 function bookmarkStatus(id: string, epoch: number, signal: AbortSignal) {
@@ -138,15 +227,19 @@ function bookmarkStatus(id: string, epoch: number, signal: AbortSignal) {
     batches.set(epoch, group)
     setTimeout(async () => {
       batches.delete(epoch)
-      const pending = group.filter(item => !item.signal.aborted)
+      const pending = group.filter((item) => !item.signal.aborted)
       while (pending.length) {
         const batch = pending.splice(0, 50)
         try {
           if (epoch !== useSession.getState().epoch) throw new Error()
-          const movieIds = [...new Set(batch.map(item => item.id))]
+          const movieIds = [...new Set(batch.map((item) => item.id))]
           const result = await request<{ items: { movieId: string; saved: boolean }[] }>(
-            me + '/bookmarks/status', 'POST', { movieIds }, true)
-          const states = new Map(result.items.map(item => [item.movieId, item.saved]))
+            me + '/bookmarks/status',
+            'POST',
+            { movieIds },
+            true,
+          )
+          const states = new Map(result.items.map((item) => [item.movieId, item.saved]))
           for (const item of batch) item.resolve({ bookmarked: states.get(item.id) ?? false })
         } catch (error) {
           for (const item of batch) item.reject(error)
@@ -161,23 +254,33 @@ export function Bookmark({ id }: { id: string }) {
   const navigate = useNavigate()
   const path = me + '/bookmarks/' + id
   const status = useQuery({
-    queryKey: scope(path, true), enabled: !!user,
+    queryKey: scope(path, true),
+    enabled: !!user,
     queryFn: ({ signal }) => bookmarkStatus(id, epoch, signal),
   })
   const saved = status.data?.bookmarked
   const key = scope(path, true)
+  const pending = useIsMutating({ mutationKey: key }) > 0
   const action = useMutation({
+    mutationKey: key,
+    retry: false,
+    networkMode: 'always',
     mutationFn: () => request(path, saved ? 'DELETE' : 'PUT', undefined, true),
-    onMutate: async () => {
-      await cache.cancelQueries({ queryKey: key })
-      if (epoch === useSession.getState().epoch) cache.setQueryData(key, { bookmarked: !saved })
-    },
     onError: (error) => {
-      if (epoch === useSession.getState().epoch) cache.setQueryData(key, { bookmarked: saved })
-      toast(message(error))
+      if (epoch === useSession.getState().epoch) {
+        toast(message(error) + ' Hãy thử lại.')
+        void cache.invalidateQueries({ queryKey: key, exact: true })
+      }
     },
-    onSuccess: () => toast(saved ? 'Đã gỡ khỏi danh sách' : 'Đã lưu vào danh sách'),
-    onSettled: () => invalidate(me + '/bookmarks', me + '/stats', me + '/recommendations'),
+    onSuccess: async () => {
+      if (epoch !== useSession.getState().epoch) return
+      await cache.cancelQueries({ queryKey: key })
+      if (epoch !== useSession.getState().epoch) return
+      cache.setQueryData(key, { bookmarked: !saved })
+      toast(saved ? 'Đã gỡ khỏi danh sách' : 'Đã lưu vào danh sách')
+      await invalidate(me + '/bookmarks?', me + '/stats', me + '/recommendations')
+      await cache.invalidateQueries({ queryKey: scope(me + '/bookmarks', true), exact: true })
+    },
   })
   const label = saved ? 'Gỡ khỏi danh sách' : 'Thêm vào danh sách'
   return (
@@ -186,14 +289,26 @@ export function Bookmark({ id }: { id: string }) {
       aria-label={label}
       title={label}
       aria-pressed={!!saved}
-      disabled={action.isPending || (!!user && status.isPending)}
-      onClick={() => (!user ? navigate(signIn()) : status.isError ? status.refetch() : action.mutate())}
+      aria-busy={pending}
+      disabled={pending || action.isPending || (!!user && status.isPending)}
+      onClick={() =>
+        !user
+          ? navigate(signIn())
+          : status.isError
+            ? status.refetch()
+            : !cache.isMutating({ mutationKey: key }) && action.mutate()
+      }
     >
       {saved ? <Check /> : <Plus />}
     </Button>
   )
 }
-export function Poster({ film, wide = false, banner, priority = false }: {
+export function Poster({
+  film,
+  wide = false,
+  banner,
+  priority = false,
+}: {
   film: Parameters<typeof artwork>[0] & { title: string }
   wide?: boolean
   banner?: string | null
@@ -204,9 +319,19 @@ export function Poster({ film, wide = false, banner, priority = false }: {
   const valid = image.src && image.src !== failed
   return (
     <div className={'poster' + (wide ? ' landscape' : '') + (!valid ? ' missing' : '')}>
-      {valid && <img src={image.src} srcSet={image.srcSet} sizes={image.srcSet ? '100vw' : undefined}
-        fetchPriority={priority ? 'high' : 'auto'} loading={priority ? 'eager' : 'lazy'}
-        width={wide ? 1672 : 323} height={wide ? 941 : 485} alt="" onError={() => setFailed(image.src)} />}
+      {valid && (
+        <img
+          src={image.src}
+          srcSet={image.srcSet}
+          sizes={image.srcSet ? '100vw' : undefined}
+          fetchPriority={priority ? 'high' : 'auto'}
+          loading={priority ? 'eager' : 'lazy'}
+          width={wide ? 1672 : 323}
+          height={wide ? 941 : 485}
+          alt=""
+          onError={() => setFailed(image.src)}
+        />
+      )}
       {(!valid || image.sample) && <small>{valid ? 'Minh họa' : 'Chưa có ảnh'}</small>}
     </div>
   )
@@ -214,28 +339,62 @@ export function Poster({ film, wide = false, banner, priority = false }: {
 
 const QuickView = lazy(() => import('./features/QuickView'))
 export function Card({ film, rank }: { film: Film; rank?: number }) {
-  const [open, show] = useState(false)
-  const guest = !useSession(s => s.user)
+  const preview = usePreview()
+  const { open, show } = preview
+  const guest = !useSession((s) => s.user)
   return (
-    <article className="card">
-      <button className="cover" aria-label={'Xem nhanh ' + film.title} aria-haspopup="dialog" onClick={() => show(true)}>
+    <article
+      ref={preview.root}
+      className="card"
+      data-movie={film.id}
+      onPointerEnter={preview.enter}
+      onPointerLeave={preview.leave}
+    >
+      <button
+        className="cover"
+        aria-label={'Xem nhanh ' + film.title}
+        aria-expanded={!!preview.mode || open}
+        {...preview.cover}
+      >
         <Poster film={film} />
         {rank && <strong className="rank">{rank}</strong>}
         {film.quality && <span className="quality">{film.quality}</span>}
         <span className="peek">Xem nhanh</span>
       </button>
-      <h3><Link to={detail(film.slug)} title={film.title}>{film.title}</Link></h3>
-      <p>{film.releaseYear} · {film.kind === 'MOVIE' ? 'Phim lẻ' : 'Phim bộ'}</p>
+      <h3>
+        <Link to={detail(film.slug)} title={film.title}>
+          {film.title}
+        </Link>
+      </h3>
+      <p>
+        {film.releaseYear} · {film.kind === 'MOVIE' ? 'Phim lẻ' : 'Phim bộ'}
+      </p>
       <p className={film.playable ? 'available' : ''}>{availability(film, guest)}</p>
       <Bookmark id={film.id} />
-      {open && <Modal title={film.title} close={() => show(false)}>
-        <Suspense fallback={<Skeleton />}><QuickView slug={film.slug} /></Suspense>
-      </Modal>}
+      {preview.mode && !open && <Preview film={film} controller={preview} />}
+      {open && (
+        <Modal title={film.title} close={() => show(false)}>
+          <Suspense fallback={<Skeleton />}>
+            <QuickView slug={film.slug} />
+          </Suspense>
+        </Modal>
+      )}
     </article>
   )
 }
-export function Carousel({ title, children, more }: { title: string; children: ReactNode; more?: string }) {
+export function Carousel({
+  title,
+  children,
+  more,
+  shelf,
+}: {
+  shelf?: string
+  title: string
+  children: ReactNode
+  more?: string
+}) {
   const ref = useRef<HTMLDivElement>(null)
+  const animation = useRef(0)
   const [edges, setEdges] = useState([true, true])
   function check() {
     const el = ref.current
@@ -246,14 +405,42 @@ export function Carousel({ title, children, more }: { title: string; children: R
     const observer = new ResizeObserver(check)
     observer.observe(ref.current!)
     check()
-    return () => observer.disconnect()
+    const track = ref.current!
+    const cancel = () => {
+      cancelAnimationFrame(animation.current)
+      track.style.scrollSnapType = ''
+    }
+    track.addEventListener('wheel', cancel)
+    track.addEventListener('pointerdown', cancel)
+    return () => {
+      cancel()
+      observer.disconnect()
+      track.removeEventListener('wheel', cancel)
+      track.removeEventListener('pointerdown', cancel)
+    }
   }, [children])
   function move(direction: number) {
     const el = ref.current!
-    el.scrollBy({ left: direction * el.clientWidth * 0.85 })
+    const step =
+      (el.children[1] as HTMLElement)?.offsetLeft - (el.children[0] as HTMLElement)?.offsetLeft ||
+      el.clientWidth
+    const distance = direction * Math.max(1, Math.round(el.clientWidth / step) - 1) * step
+    cancelAnimationFrame(animation.current)
+    const from = el.scrollLeft,
+      to = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, from + distance))
+    const start = performance.now(),
+      reduced = matchMedia('(prefers-reduced-motion: reduce)')
+    el.style.scrollSnapType = 'none'
+    function tick(now: number) {
+      const f = reduced.matches ? 1 : Math.min(1, (now - start) / 260)
+      el.scrollTo({ left: from + (to - from) * (1 - (1 - f) ** 3), behavior: 'instant' })
+      if (f < 1) animation.current = requestAnimationFrame(tick)
+      else el.style.scrollSnapType = ''
+    }
+    animation.current = requestAnimationFrame(tick)
   }
   return (
-    <section className="rail">
+    <section className="rail" data-shelf={shelf}>
       <div className="row mb-4">
         <h2 className="mr-auto">{title}</h2>
         {more && (
@@ -280,6 +467,13 @@ export function Carousel({ title, children, more }: { title: string; children: R
         aria-label={title}
         className="track"
         onScroll={check}
+        onFocus={(e) => {
+          if (e.target === e.currentTarget) return
+          const box = e.target.getBoundingClientRect(),
+            bounds = e.currentTarget.getBoundingClientRect()
+          if (box.left < bounds.left || box.right > bounds.right)
+            e.target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
             e.preventDefault()
@@ -306,22 +500,29 @@ export function Shelf({
   defer?: boolean
 }) {
   const marker = useRef<HTMLDivElement>(null)
-  const [ready, setReady] = useState(!defer || typeof IntersectionObserver === 'undefined')
+  const { key } = useLocation()
+  const [ready, setReady] = useState(
+    !defer || loadedShelf(key, path) || typeof IntersectionObserver === 'undefined',
+  )
   useEffect(() => {
     if (ready || !marker.current) return
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) setReady(true)
-    }, { rootMargin: '240px' })
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setReady(true)
+      },
+      { rootMargin: '240px' },
+    )
     observer.observe(marker.current)
     return () => observer.disconnect()
   }, [ready])
   const query = useData<Page<Film>>(path, path.startsWith(me), ready)
-  if (!ready || (query.isPending && !query.isPaused)) return <div ref={marker} className="rail railPlaceholder" aria-label="Đang tải danh sách" />
+  if (!ready || (query.isPending && !query.isPaused))
+    return <div ref={marker} className="rail railPlaceholder" aria-label="Đang tải danh sách" />
   return (
     <Result query={query}>
       {(data) =>
         data.items.length > 0 && (
-          <Carousel title={title} more={more}>
+          <Carousel title={title} more={more} shelf={path}>
             {(top ? data.items.slice(0, 10) : data.items).map((film, i) => (
               <Card film={film} key={film.id} rank={top ? i + 1 : undefined} />
             ))}
