@@ -1,6 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common'
 import { PrismaService } from '../../database/prisma.module.js'
-import { disk } from './storage.js'
+import { digest, disk } from './storage.js'
 import { transcode } from './ffmpeg.js'
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -76,6 +76,7 @@ export class MediaWorker implements OnModuleInit, OnModuleDestroy {
       const output = key = await disk.allocate(false)
       const dir = await disk.folder(output)
       const { variants, info } = await transcode(path, dir, controller.signal, progress)
+      const checksum = await digest(join(dir, 'video.mp4'))
       let sizeBytes = 0n
       for (const file of await readdir(dir)) sizeBytes += BigInt((await stat(join(dir, file))).size)
       await db.$transaction(async tx => {
@@ -88,7 +89,7 @@ export class MediaWorker implements OnModuleInit, OnModuleDestroy {
           where: { id: episode.season.movieId }, data: { durationSeconds: episode.durationSeconds },
         })
         const asset = await tx.mediaAsset.create({ data: {
-          kind: 'VIDEO', storageKey: output, sizeBytes, mime: 'video/mp4', state: 'READY',
+          kind: 'VIDEO', checksum, storageKey: output, sizeBytes, mime: 'video/mp4', state: 'READY',
           uploadedById: job.input.uploadedById,
         } })
         const base = { episodeId: episode.id, assetId: asset.id, state: 'READY' as const }

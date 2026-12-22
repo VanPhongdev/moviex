@@ -28,7 +28,11 @@ export class AdminStore {
         }, { isolationLevel: 'Serializable', timeout: 15000 })
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
-          if (error.code === 'P2034' && attempt < 3) continue
+          // A deadlock from SELECT ... FOR UPDATE is wrapped as a raw-query error.
+          const adapter = error.meta?.driverAdapterError as { cause?: { originalCode?: string } } | undefined
+          const deadlock = lockAdmins && error.code === 'P2010' &&
+            [error.meta?.code, adapter?.cause?.originalCode].some(code => String(code) === '1213')
+          if ((deadlock || error.code === 'P2034') && attempt < 3) continue
           if (['P2034', 'P2002'].includes(error.code)) throw new ConflictException()
           if (error.code === 'P2025') throw new NotFoundException()
         }

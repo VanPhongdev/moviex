@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import type { Page } from '../services/models'
 import { invalidate, message, request, useData } from '../services/session'
-import { Button, Pages, Result, Table, useAll, useWrite } from './common'
+import { Button, Pages, Result, Table, Choices, useWrite } from './common'
 
 type Asset = { id: string; kind: string; state: string; sizeBytes: string; references: number }
 type Job = {
@@ -127,27 +127,14 @@ export function AssetField({
   required?: boolean
 }) {
   const [id, set] = useState(value ?? '')
-  const assets = useAll<Asset>('media')
   return (
     <div className="stack box">
       <Upload kind={kind} done={set} />
       <label>
         Chọn {kind}
-        <select required={required} name={name} value={id} onChange={(e) => set(e.target.value)}>
-          <option value="">Chưa gắn</option>
-          {id && <option value={id}>{id}</option>}
-          {assets.data
-            ?.filter((a) => a.id !== id && a.kind === kind && a.state === 'READY')
-            .map((a) => (
-              <option key={a.id}>{a.id}</option>
-            ))}
-        </select>
+        <Choices<Asset> key={id} name={name} required={required} resource={'media?kind=' + kind}
+          selected={[id]} label={a => a.id} filter={a => a.state === 'READY'} onSelect={set} />
       </label>
-      {assets.isError && (
-        <Button type="button" onClick={() => assets.refetch()}>
-          Tải lại kho
-        </Button>
-      )}
       {id && !['TRAILER', 'SUBTITLE'].includes(kind) && <ImagePreview id={id} />}
     </div>
   )
@@ -268,7 +255,6 @@ function EpisodeSources({ id }: { id: string }) {
 export function Media() {
   const [search, set] = useSearchParams()
   const id = search.get('episode') || ''
-  const episodes = useAll<{ id: string; number: number; title: string; deletedAt: string }>('episodes')
   const [page, go] = useState(1),
     [jobs, next] = useState(1)
   const assets = useData<Page<Asset>>('/admin/media?page=' + page, true, true, 10000)
@@ -276,23 +262,12 @@ export function Media() {
   const w = useWrite()
   return (
     <>
-      <Result query={episodes}>
-        {(rows) => (
-          <label>
-            Chọn tập để tải video và phụ đề
-            <select value={id} onChange={(e) => set({ episode: e.target.value })}>
-              <option value="">Chọn tập…</option>
-              {rows
-                .filter((e) => !e.deletedAt)
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.title} · {e.number} · {e.id}
-                  </option>
-                ))}
-            </select>
-          </label>
-        )}
-      </Result>
+      <label>
+        Chọn tập để tải video và phụ đề
+        <Choices<{ id: string; number: number; title: string; deletedAt: string }>
+          key={id} name="episode" resource="episodes" selected={[id]} filter={e => !e.deletedAt}
+          label={e => e.title + ' · ' + e.number + ' · ' + e.id} onSelect={episode => set({ episode })} />
+      </label>
       {/^[\w-]{1,36}$/.test(id) && <EpisodeSources key={id} id={id} />}
       <h2>Hàng đợi FFmpeg</h2>
       <Result query={queue}>

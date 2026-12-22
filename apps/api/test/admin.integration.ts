@@ -1,3 +1,5 @@
+import { AdminStore } from '../src/modules/admin/store.js'
+import { ConflictException } from '@nestjs/common'
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -264,21 +266,50 @@ test('account lifecycle and session revocation', async () => {
   await get('/users/me', user).expect(401)
 })
 
-test('simultaneous self lock and demotion preserve the last verified admin', async () => {
+test('simultaneous self lock and demotion preserve the last verified admin', async (t) => {
   const seeded = await db.user.findUnique({ where: { email: 'integration-admin@example.invalid' } })
   const where = { state: 'ACTIVE' as const, role: 'ADMIN' as const, verifiedAt: { not: null }, lockedAt: null, deletedAt: null }
   try {
     if (seeded) await db.user.update({ where: { id: seeded.id }, data: { role: 'USER' } })
     assert.equal(await db.user.count({ where }), 2, 'Requires isolated moviex_test without additional active admins')
-    const result = await Promise.all([
-      patch(users + root + '/state', { state: 'LOCKED' }),
-      patch(users + second + '/role', { role: 'USER' }, peer),
-    ])
-    assert.deepEqual(result.map(x => x.status).sort(), [200, 409])
-    assert.equal(await db.user.count({ where }), 1)
+    const store = app.get(AdminStore)
+    const original = store.write.bind(store)
+    let conflicts = 0, attempts = 0
+    store.write = (actor, run, lock) => original(actor, async tx => {
+      attempts++
+      try {
+        return await run(tx)
+      } catch (error) {
+        // Separate business rejection inside the callback from exhausted transaction retries.
+        if (error instanceof ConflictException) conflicts++
+        throw error
+      }
+    }, lock).catch(error => {
+      if (!(error instanceof ConflictException)) {
+        const code = error instanceof Prisma.PrismaClientKnownRequestError ? error.code : error.name
+        t.diagnostic('race error ' + code)
+      }
+      throw error
+    })
+    const lock = () => patch(users + root + '/state', { state: 'LOCKED' })
+    const demote = () => patch(users + second + '/role', { role: 'USER' }, peer)
+    const order = process.env.MOVIEX_RACE_REVERSE === '1' ? [demote, lock] : [lock, demote]
+    const result = await Promise.all(order.map(send => send()))
+    const statuses = result.map(x => x.status)
+    const count = await db.user.count({ where })
+    t.diagnostic('race ' + order[0].name + ' first, HTTP ' + statuses.join('/') +
+      ', attempts=' + attempts + ', domainConflicts=' + conflicts + ', active=' + count)
+    assert.deepEqual(statuses.sort(), [200, 409], 'concurrent response codes')
+    assert.equal(conflicts, 1, '409 must be a domain rejection')
+    assert.equal(count, 1, 'committed active admin count')
     const survivor = await db.user.findFirstOrThrow({ where })
+    const removed = survivor.id === root ? second : root
+    assert.equal(await db.refreshSession.count({ where: { userId: removed, revokedAt: null } }), 0)
+    assert.equal(await db.auditLog.count({ where: { actorId: removed, targetId: removed } }), 1)
+    assert.equal(await db.auditLog.count({ where: { actorId: survivor.id, targetId: survivor.id } }), 0)
     await patch(users + survivor.id + '/state', { state: 'DEACTIVATED' }, survivor.id === root ? admin : peer).expect(409)
     await get(settings, survivor.id === root ? peer : admin).expect(401)
+    await get(settings, survivor.id === root ? admin : peer).expect(200)
   } finally {
     if (seeded) await db.user.update({ where: { id: seeded.id }, data: { role: seeded.role, updatedAt: seeded.updatedAt } })
   }

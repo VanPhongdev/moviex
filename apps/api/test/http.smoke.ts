@@ -69,7 +69,9 @@ test('all controller routes retain their access policy and cookie origin checks'
         const publicRead = /^(health|settings\/public|genres|countries|people|banners|seasons|movies|media)(\/|$)/.test(path)
           && !path.endsWith('/rating')
         const openPost = /^(auth\/(register|login|verify-email|resend-verification|forgot-password|reset-password|bootstrap|refresh|logout)|media\/playback\/:id\/view)$/.test(path)
-        assert.equal(!!policy('public'), read ? publicRead : openPost, path)
+        const guestGrant = method === RequestMethod.POST && path === 'episodes/:id/demo-playback'
+        assert.equal(!!policy('public'), read ? publicRead : openPost || guestGrant, path)
+        if (guestGrant) assert.ok(policy('cookieOrigin'), path)
         if (path.startsWith('admin/') || path === 'test/admin') {
           assert.deepEqual(policy('roles'), ['ADMIN'], path)
           admin++

@@ -1,3 +1,5 @@
+import bannerSmall from '../assets/banner-900.webp'
+import bannerLarge from '../assets/banner-1672.webp'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -44,11 +46,14 @@ export function Facts({ film }: { film: Film }) {
   )
 }
 export function WatchButton({ film }: { film?: Detail }) {
-  const episode = episodes(film).find((e) => e.playable)
+  const guest = !useSession(s => s.user)
+  const playable = episodes(film).filter(e => e.playable)
+  const episode = (guest && playable.find(e => e.demoPlayable)) || playable[0]
+  const target = episode ? watch(episode.id) : ''
   return episode ? (
-    <Link className="btn primary" to={watch(episode.id)}>
+    <Link className="btn primary" to={guest && !episode.demoPlayable ? '/login?next=' + encodeURIComponent(target) : target}>
       <Play fill="currentColor" />
-      Xem ngay
+      {guest && episode.demoPlayable ? 'Xem demo' : 'Xem ngay'}
     </Link>
   ) : film ? (
     <span className="muted">Chưa có nguồn phát</span>
@@ -78,15 +83,18 @@ function Hero({ featured, banners }: { featured: Film[]; banners: Banner[] }) {
   const backdrop = banner?.assetId ?? current?.backdropId
   return (
     <section
-      className="hero scene"
+      className="hero"
       aria-label="Phim nổi bật"
       onFocus={() => setFocus(true)}
       onBlur={(e) => setFocus(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))}
     >
       {backdrop ? (
-        <img className="back" alt="" src={art(backdrop)} />
+        <img fetchPriority="high" className="back" alt="" src={art(backdrop)} />
       ) : (
-        slide.slug !== 'demo-movie-0' && (
+        slide.slug === 'demo-movie-0' ? (
+          <img className="back" fetchPriority="high" src={bannerLarge} width={1672} height={941}
+            srcSet={bannerSmall + ' 900w, ' + bannerLarge + ' 1672w'} sizes="100vw" alt="" style={{ objectPosition: '68% center' }} />
+        ) : (
           <div className="heroPoster">
             <Poster film={current ?? slide} />
           </div>
@@ -164,13 +172,15 @@ export function RecentCard({ item }: { item: Recent }) {
 }
 export function Home() {
   const { user } = useSession()
-  const featured = useData<Page<Film>>('/movies/featured?limit=6')
+  const featured = useData<Page<Film>>('/movies/featured')
   const banners = useData<Page<Banner>>('/banners/active?limit=6', false, true, 60000)
   const recent = useData<Page<Recent>>(me + '/continue-watching', true)
   const genres = useData<Page<Label>>(genresUrl)
   return (
     <>
-      <Result query={featured}>
+      {featured.isPending || banners.isPending ? (
+        <div className="hero" aria-label="Đang tải phim nổi bật" />
+      ) : <Result query={featured}>
         {(data) =>
           data.items.length || banners.data?.items.length ? (
             <Hero
@@ -185,7 +195,7 @@ export function Home() {
             <div className="pt-24" />
           )
         }
-      </Result>
+      </Result>}
       <div className="wrap home">
         {user && (
           <Result query={recent}>
@@ -200,14 +210,14 @@ export function Home() {
             }
           </Result>
         )}
-        <Shelf title="Top 10 thịnh hành" path="/movies/trending?limit=10" more="/browse?sort=popular" top />
+        <Shelf title="Top 10 thịnh hành" path="/movies/trending" more="/browse?feed=trending" top />
         <Shelf title="Mới cập nhật" path="/movies/latest" more="/browse?sort=latest" />
-        <Shelf title="Gợi ý cho bạn" path={user ? me + '/recommendations' : '/movies/trending'} />
-        <Shelf title="Phim nổi bật" path="/movies/featured" />
-        {user && <Shelf title="Danh sách của tôi" path={me + '/bookmarks'} more="/my-list" />}
+        <Shelf defer title="Gợi ý cho bạn" path={user ? me + '/recommendations' : '/movies/trending'} />
+        <Shelf defer title="Phim nổi bật" path="/movies/featured" />
+        {user && <Shelf defer title="Danh sách của tôi" path={me + '/bookmarks'} more="/my-list" />}
         {genres.data?.items.slice(0, 12).map((g) => (
           <Shelf
-            key={g.id}
+            defer key={g.id}
             title={g.name}
             path={'/movies?genre=' + g.slug}
             more={'/browse?genre=' + g.slug}
@@ -301,12 +311,14 @@ export function Browse() {
   const personal = pathname === '/my-list'
   const genres = useData<Page<Label>>(genresUrl)
   const countries = useData<Page<Label>>(countriesUrl)
+  const weekly = pathname === '/browse' && params.get('feed') === 'trending' && !params.has('sort')
   const query = useData<Page<Film>>(
-    (personal ? me + '/bookmarks' : '/movies') + '?' + filters(params, pathname),
+    (personal ? me + '/bookmarks' : weekly ? '/movies/trending' : '/movies') + '?' + filters(params, pathname),
     personal,
   )
   function update(key: string, value: string) {
     const next = new URLSearchParams(params)
+    if (key === 'sort') next.delete('feed')
     if (key !== 'page') next.delete('page')
     if (value) next.set(key, value)
     else next.delete(key)
@@ -326,7 +338,7 @@ export function Browse() {
   }
   return (
     <main className="wrap page">
-      <h1>{titles[pathname] ?? 'Khám phá'}</h1>
+      <h1>{weekly ? 'Thịnh hành 7 ngày' : titles[pathname] ?? 'Khám phá'}</h1>
       <SearchField key={params.toString()} initial={params.get('q') ?? ''} search={(v) => update('q', v)} />
       <div className="row filters">
         {select('genre', 'Thể loại', genres.data?.items.map((g) => [g.slug, g.name]) ?? [])}

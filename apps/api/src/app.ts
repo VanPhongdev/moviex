@@ -43,6 +43,7 @@ export async function createApp() {
   }))
   app.useGlobalFilters(new ErrorFilter())
   const config = new DocumentBuilder().setTitle('MovieX local').setVersion('1')
+    .addCookieAuth('moviex_demo', { type: 'apiKey', in: 'cookie' }, 'demo')
     .addCookieAuth('moviex_play', { type: 'apiKey', in: 'cookie' }, 'playback')
     .addBearerAuth().addCookieAuth('moviex_refresh', { type: 'apiKey', in: 'cookie' }, 'refresh').build()
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config))

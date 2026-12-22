@@ -1,14 +1,15 @@
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
 import {
   applyDecorators, BadRequestException, Body, ConflictException, Controller, Delete, Get, Head, HttpCode,
-  Module, Param, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors,
+  Module, Param, Post, Put, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common'
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCookieAuth, ApiHeader, ApiOperation, ApiProperty, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger'
-import { IsString, Length, Matches } from 'class-validator'
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCookieAuth, ApiHeader, ApiOperation, ApiProperty, ApiPropertyOptional, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger'
+import { IsIn, IsOptional, IsString, Length, Matches } from 'class-validator'
 import type { Request, Response } from 'express'
 import { PrismaModule } from '../../database/prisma.module.js'
 import { CookieOrigin, Current, type Principal, Public, Viewing } from '../auth/policy.js'
 import { Admin, Paginated } from '../catalog/http.js'
-import { Page } from '../catalog/catalog.dto.js'
+import { Page, Search } from '../catalog/catalog.dto.js'
 import { CatalogStore, pageOf, paging, required, visible } from '../catalog/store.js'
 import { readySource } from '../catalog/media.js'
 import { Assets } from './assets.js'
@@ -21,6 +22,11 @@ const upload = (avatar = false) => applyDecorators(
   ApiBody({ schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } }),
   ApiResponse({ status: 413, description: 'Tệp vượt giới hạn' }),
 )
+
+class AssetSearch extends Search {
+  @ApiPropertyOptional() @IsOptional() @IsIn(Object.keys(limits).filter(k => k !== 'AVATAR'))
+  kind?: Exclude<Kind, 'AVATAR'>
+}
 
 class Track {
   @ApiProperty() @Matches(/^[a-zA-Z0-9_-]{1,36}$/) assetId!: string
@@ -58,9 +64,9 @@ class AdminMedia {
   remove(@Current() actor: Principal, @Param('id') id: string) { return this.assets.remove(actor, id) }
 
   @Get('media') @Paginated('Tài nguyên nội dung và số tham chiếu để kiểm tra trước khi dọn')
-  async list(@Query() page: Page) {
+  async list(@Query() page: AssetSearch) {
     const db = this.store.db
-    const where = { deletedAt: null, kind: { not: 'AVATAR' as const } }
+    const where = { deletedAt: null, id: { contains: page.q }, kind: page.kind ?? { not: 'AVATAR' as const } }
     const [rows, total, icons] = await db.$transaction([
       db.mediaAsset.findMany({ where, ...paging(page), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: { id: true, kind: true, state: true, sizeBytes: true, createdAt: true, mime: true, _count: true },
@@ -161,6 +167,36 @@ class AdminMedia {
   }
 }
 
+const playbackResponse = () => ApiResponse({ status: 200, schema: { type: 'object', properties: {
+    episodeId: { type: 'string' }, movieSlug: { type: 'string' }, expiresIn: { type: 'integer', example: 900 },
+    durationSeconds: { type: 'integer' },
+    sources: { type: 'array', items: { type: 'object', properties: {
+      url: { type: 'string' }, type: { type: 'string', enum: ['MP4', 'HLS_MASTER', 'HLS_VARIANT'] },
+      height: { type: 'integer', nullable: true }, bitrate: { type: 'integer', nullable: true },
+    } } },
+    subtitles: { type: 'array', items: { type: 'object', properties: {
+      url: { type: 'string' }, language: { type: 'string' }, label: { type: 'string' },
+    } } },
+  } } })
+
+@ApiTags('media')
+@Public()
+@Controller('episodes')
+class GuestMedia {
+  constructor(private readonly playback: Playback) {}
+
+  @Post(':id/demo-playback') @HttpCode(200) @CookieOrigin() @UseGuards(ThrottlerGuard)
+  @ApiHeader({ name: 'Origin', required: true, description: 'WEB_ORIGIN' })
+  @ApiOperation({ summary: 'Vé demo HttpOnly Strict tối đa 900 giây, chỉ cho tập trong danh sách quyền' })
+  @ApiResponse({ status: 403, description: 'Không có quyền demo hoặc sai Origin' })
+  @ApiResponse({ status: 429, description: 'Quá nhiều yêu cầu cấp vé' })
+  @playbackResponse()
+  grant(@Param('id') id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    if (Object.keys(req.query).length || !/^[a-zA-Z0-9_-]{1,36}$/.test(id)) throw new BadRequestException()
+    return this.playback.issueDemo(id, res)
+  }
+}
+
 @ApiTags('media') @ApiBearerAuth()
 @Controller()
 class AccountMedia {
@@ -189,17 +225,7 @@ class AccountMedia {
   @Post('episodes/:id/playback') @HttpCode(200)
   @ApiQuery({ name: 'preview', required: false, enum: ['true', 'false'] })
   @ApiOperation({ summary: 'Cấp mới hoặc gia hạn cookie HttpOnly 900 giây và trả URL cùng origin' })
-  @ApiResponse({ status: 200, schema: { type: 'object', properties: {
-    episodeId: { type: 'string' }, movieSlug: { type: 'string' }, expiresIn: { type: 'integer', example: 900 },
-    durationSeconds: { type: 'integer' },
-    sources: { type: 'array', items: { type: 'object', properties: {
-      url: { type: 'string' }, type: { type: 'string', enum: ['MP4', 'HLS_MASTER', 'HLS_VARIANT'] },
-      height: { type: 'integer', nullable: true }, bitrate: { type: 'integer', nullable: true },
-    } } },
-    subtitles: { type: 'array', items: { type: 'object', properties: {
-      url: { type: 'string' }, language: { type: 'string' }, label: { type: 'string' },
-    } } },
-  } } })
+  @playbackResponse()
   issue(@Current() user: Principal, @Param('id') id: string, @Query('preview') preview: string | undefined,
     @Res({ passthrough: true }) res: Response) {
     if (preview !== undefined && !['true', 'false'].includes(preview)) throw new BadRequestException()
@@ -239,6 +265,18 @@ class Files {
     return send(req, res, asset.storageKey, 'video.mp4', 'video/mp4')
   }
 
+  @Head('demo/:id/:file') @ApiCookieAuth('demo')
+  demoHead(@Param('id') id: string, @Param('file') file: string, @Req() req: Request, @Res() res: Response) {
+    return this.playback.stream(req, res, id, file, true)
+  }
+
+  @Get('demo/:id/:file') @ApiCookieAuth('demo')
+  @ApiResponse({ status: 206, description: 'Range MP4' })
+  @ApiResponse({ status: 416, description: 'Range không hợp lệ' })
+  demoGet(@Param('id') id: string, @Param('file') file: string, @Req() req: Request, @Res() res: Response) {
+    return this.playback.stream(req, res, id, file, true)
+  }
+
   @Head('playback/:id/:file') @ApiCookieAuth('playback')
   head(@Param('id') id: string, @Param('file') file: string, @Req() req: Request, @Res() res: Response) {
     return this.playback.stream(req, res, id, file)
@@ -261,6 +299,6 @@ class Files {
 }
 
 @Module({
-  imports: [PrismaModule], controllers: [AdminMedia, AccountMedia, Files], providers: [Assets, MediaWorker, Playback],
+  imports: [PrismaModule, ThrottlerModule.forRoot([{ ttl: 60000, limit: 30 }])], controllers: [GuestMedia, AdminMedia, AccountMedia, Files], providers: [Assets, MediaWorker, Playback],
 })
 export class MediaModule {}

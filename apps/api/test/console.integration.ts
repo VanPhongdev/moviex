@@ -48,6 +48,7 @@ async function cleanup() {
     await tx.videoSource.deleteMany({ where: { episode } })
     await tx.episode.deleteMany({ where: episode })
     await tx.season.deleteMany({ where: { movieId } })
+    await tx.genre.deleteMany({ where: { slug: { startsWith: slug + '-page-' } } })
     await tx.movieGenre.deleteMany({ where: { movieId } })
     await tx.movie.deleteMany({ where: { id: movieId } })
     await tx.genre.deleteMany({ where: { slug } })
@@ -78,7 +79,7 @@ test('Admin console through Chrome, Nest, MySQL and FFmpeg', async () => {
     await app.listen(0, '127.0.0.1')
     const target = await app.getUrl()
     server = await preview({
-      configFile: false,
+      configFile: resolve('../web/vite.config.ts'),
       root: resolve('../web'),
       preview: {
         host: '127.0.0.1',
@@ -109,7 +110,13 @@ test('Admin console through Chrome, Nest, MySQL and FFmpeg', async () => {
     const page = await browser.newPage({ baseURL: origin, reducedMotion: 'reduce' })
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.name))
-    page.on('dialog', (d) => d.accept())
+    let discard = true
+    let prompts = 0
+    page.on('dialog', async d => {
+      prompts++
+      if (discard) await d.accept()
+      else await d.dismiss()
+    })
     page.setDefaultTimeout(15000)
     const input = (key: string) => page.locator('[name="' + key + '"]')
     const btn = (name: string) => page.getByRole('button', { name, exact: true })
@@ -124,8 +131,16 @@ test('Admin console through Chrome, Nest, MySQL and FFmpeg', async () => {
       await btn('Lưu').click()
       await page.locator('dialog').waitFor({ state: 'detached' })
     }
-    const fit = async () =>
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const fit = async () => {
+      // Recharts updates SVG dimensions asynchronously via ResizeObserver.
+      await page.waitForFunction(() => [...document.querySelectorAll('.recharts-responsive-container')].every(
+        box => Math.abs((box.querySelector('svg')?.getBoundingClientRect().width ?? 0) - box.clientWidth) <= 1,
+      ), undefined, { timeout: 3000 })
+      const { width, viewport } = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth, viewport: innerWidth,
+      }))
+      assert.ok(width <= viewport, `Page width ${width} exceeds viewport ${viewport}`)
+    }
     await login(page, admin)
     await page.locator('.metrics strong').first().waitFor()
     for (const width of [390, 768, 1440]) {
@@ -141,11 +156,45 @@ test('Admin console through Chrome, Nest, MySQL and FFmpeg', async () => {
         await page.waitForFunction(() => document.activeElement?.id === 'adminToggle')
       }
     }
+    await go('movies')
+    await page.locator('a[href="/admin/genres"]').first().click()
+    await page.waitForURL('**/admin/genres')
+    await page.goBack()
+    await btn('Thêm phim').click()
+    await input('title').fill('Nháp thử')
+    discard = false
+    const back = page.waitForEvent('dialog')
+    await page.evaluate(() => history.back())
+    await back
+    await page.waitForURL('**/admin/movies/new')
+    assert.equal(await input('title').inputValue(), 'Nháp thử')
+    await Promise.all([
+      page.waitForEvent('dialog'),
+      page.locator('a[href="/admin/genres"]').first().click(),
+    ])
+    assert.equal(await input('title').inputValue(), 'Nháp thử')
+    const before = prompts
+    await input('title').fill('')
+    await page.goBack()
+    await page.waitForURL('**/admin/movies')
+    assert.equal(prompts, before)
+    await page.goForward()
+    await input('title').fill('Bản khác')
+    await Promise.all([page.waitForEvent('dialog'), page.evaluate(() => history.back())])
+    await page.waitForFunction(() => location.pathname.endsWith('/new'))
+    discard = true
+    await page.locator('a[href="/admin/genres"]').first().click()
+    await page.waitForURL('**/admin/genres')
+    await page.goto('/admin/not-a-route')
+    await page.getByText(/404 ·/).waitFor()
     const sample = await pattern(5),
       dir = await incoming(),
       png = join(dir, slug + '.png')
     files.push(sample.path, png)
     await run('ffmpeg', ['-i', sample.path, '-frames:v', '1', png], dir)
+    await db.genre.createMany({ data: Array.from({ length: 24 }, (_, i) => ({
+      slug: slug + '-page-' + i, name: slug + ' page ' + i,
+    })) })
     await go('genres')
     await btn('Thêm thể loại').click()
     await input('name').fill(title)
@@ -185,6 +234,12 @@ test('Admin console through Chrome, Nest, MySQL and FFmpeg', async () => {
       await input('releaseYear').fill('2026')
       await input('kind').selectOption(kind)
       await input('genreIds').selectOption(genre.id)
+      const search = page.getByRole('searchbox', { name: 'Tìm genreIds' })
+      const result = page.waitForResponse(r => r.url().includes('/admin/genres?') && r.url().includes('q=page'))
+      await search.fill('page')
+      await result
+      await input('genreIds').locator('option').filter({ hasText: 'page' }).first().waitFor({ state: 'attached' })
+      assert.equal(await input('genreIds').inputValue(), genre.id)
       if (key === slug) {
         await btn('Thêm phân công').click()
         await input('personId').selectOption(person.id)
@@ -198,6 +253,27 @@ test('Admin console through Chrome, Nest, MySQL and FFmpeg', async () => {
     }
     const movie = await db.movie.findUniqueOrThrow({ where: { slug } })
     assert.ok(movie.posterId)
+    assert.equal(await db.movieGenre.count({ where: { movieId: movie.id, genreId: genre.id } }), 1)
+    await go('movies/' + movie.id)
+    await input('title').waitFor()
+    const clean = prompts
+    await page.locator('a[href="/admin/genres"]').first().click()
+    await page.waitForURL('**/admin/genres')
+    assert.equal(prompts, clean)
+    await page.goBack()
+    await input('title').fill('Giữ khi Forward')
+    discard = false
+    const forward = page.waitForEvent('dialog')
+    await page.evaluate(() => history.forward())
+    await forward
+    await page.waitForURL('**/admin/movies/' + movie.id)
+    await btn('Quay lại').click()
+    assert.equal(await input('title').inputValue(), 'Giữ khi Forward')
+    const reload = page.waitForEvent('dialog')
+    await page.evaluate(() => location.reload())
+    assert.equal((await reload).type(), 'beforeunload')
+    assert.equal(await input('title').inputValue(), 'Giữ khi Forward')
+    discard = true
     assert.equal((await user.request.get('/api/v1/admin/media/' + movie.posterId + '/preview')).status(), 401)
     await go('people')
     await action(slug, 'Sửa')

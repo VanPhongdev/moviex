@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Query } from
 import { Current, type Principal } from '../../auth/policy.js'
 import { Admin, Catalog, Paginated, Updated } from '../http.js'
 import { ConflictException } from '@nestjs/common'
-import { LabelInput, EditLabel, Page, Search } from '../catalog.dto.js'
+import { AdminPage, LabelInput, EditLabel, Search } from '../catalog.dto.js'
 import { CatalogStore, checkPatch, pageOf, paging, required, type Tx } from '../store.js'
 
 async function create(tx: Tx, input: LabelInput) {
@@ -48,11 +48,17 @@ class AdminCountryController {
   constructor(private readonly store: CatalogStore) {}
 
   @Get() @Paginated('Bao gồm bản ghi xóa mềm')
-  async list(@Query() query: Page) {
+  async list(@Query() query: AdminPage) {
+    const { q, filter, ids } = query
+    const where = {
+      id: ids ? { in: ids.split(',') } : undefined,
+      deletedAt: filter === 'deleted' ? { not: null } : filter ? null : undefined,
+      OR: q ? [{ id: { contains: q } }, { name: { contains: q } }, { slug: { contains: q } }] : undefined,
+    }
     const db = this.store.db
     const [items, total] = await db.$transaction([
-      db.country.findMany({ ...paging(query), orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] }),
-      db.country.count(),
+      db.country.findMany({ where, ...paging(query), orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] }),
+      db.country.count({ where }),
     ])
     return pageOf(items, total, query)
   }

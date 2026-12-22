@@ -177,6 +177,11 @@ Seed tạo 12 phim hư cấu, 9 thể loại, 3 quốc gia, 6 nghệ sĩ và 3 b
 
 ## Xem thử
 
+**Khách** có thể xem các tập được chủ nội dung cấp quyền demo. Mặc định `DEMO_RIGHTS_JSON=[]` trong `apps/api/.env` nên không phim nào tự mở cho khách, kể cả sau seed hoặc tạo mẫu. Xem [cách kiểm tra và cấp quyền](docs/MEDIA_LOCAL.md#guest-demo). Tài khoản đã xác minh tiếp tục dùng nguồn giới hạn, lịch sử và xem tiếp. Metadata và video vẫn do CMS local quản lý, chưa kết nối TMDB.
+
+Top 10 và [Xem tất cả](http://localhost:5173/browse?feed=trending) cùng dùng cửa sổ 7 ngày. Mục Phổ biến tính toàn thời gian. Các bộ chọn quản trị lớn hỗ trợ tìm kiếm và phân trang. Khi có thay đổi chưa lưu, chọn ở lại để tiếp tục chỉnh sửa. Trình duyệt có thể hạn chế cảnh báo khi đóng tab.
+
+
 Để thử cả phim lẻ và phim bộ, chuẩn bị [FFmpeg](docs/MEDIA_LOCAL.md) trong `storage/tools`, trong `PATH` hoặc qua `FFMPEG_PATH` và `FFPROBE_PATH`. Chỉ chạy dòng đầu nếu cần tạo clip mẫu.
 
 ```sh
@@ -202,6 +207,9 @@ Liên kết xác minh có hạn 60 phút, liên kết đặt lại mật khẩu 
 <a id="tests"></a>
 
 ## Kiểm thử
+
+Sau khi cập nhật lockfile, dùng `npm ci` ở thư mục gốc với phiên bản Node đã ghi ở trên. Kiểm tra bản build local bằng `npm run build`, chạy API như hướng dẫn và mở terminal khác chạy `npm run preview -w apps/web -- --port 5173 --strictPort` thay cho dev web. Giữ origin trùng WEB_ORIGIN. Vite preview áp CSP và từ chối nhúng iframe. Dev giữ cơ chế HMR riêng.
+
 
 Chạy các lệnh tại thư mục gốc. Các báo cáo trong `reports/` chỉ lưu trên máy local và không đi kèm khi clone dự án.
 

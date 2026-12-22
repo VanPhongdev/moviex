@@ -89,7 +89,7 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
     await app.listen(0, '127.0.0.1')
     const target = await app.getUrl()
     server = await preview({
-      configFile: false,
+      configFile: resolve('../web/vite.config.ts'),
       root: resolve('../web'),
       preview: {
         host: '127.0.0.1',
@@ -155,6 +155,60 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
       executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
       headless: true,
     })
+    const guest = await browser.newPage({ baseURL: origin })
+    guest.setDefaultTimeout(12000)
+    const calls: string[] = []
+    guest.on('request', req => calls.push(new URL(req.url()).pathname))
+    const source = await db.videoSource.findFirstOrThrow({
+      where: { episodeId, type: 'MP4' }, include: { asset: true },
+    })
+    const subtitle = await db.subtitle.findFirstOrThrow({ where: { episodeId } })
+    const previous = process.env.DEMO_RIGHTS_JSON
+    try {
+      process.env.DEMO_RIGHTS_JSON = JSON.stringify([{
+        episodeId, assetId: source.assetId, checksum: source.asset.checksum, license: 'generated-pattern',
+        subtitles: [{ id: subtitle.id, assetId: track.id }], expires: new Date(Date.now() + 120000).toISOString(),
+      }])
+      const html = await guest.goto('/movie/' + movieId)
+      assert.match(html!.headers()['content-security-policy'], /frame-ancestors 'none'/)
+      assert.equal(html!.headers()['x-frame-options'], 'DENY')
+      await guest.getByText('Xem demo', { exact: true }).click()
+      const player = guest.locator('video')
+      const start = await player.evaluate(async (video: HTMLVideoElement) => {
+        video.muted = true
+        video.textTracks[0].mode = 'showing'
+        const at = performance.now()
+        await video.play()
+        return performance.now() - at
+      })
+      await guest.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0.2)
+      await guest.waitForFunction(() => !!document.querySelector('video')?.textTracks[0]?.cues?.length)
+      const chunk = () => calls.filter(p => /hls-.*\.js$/.test(p)).length
+      assert.equal(chunk(), 0)
+      const native = await player.evaluate((v: HTMLVideoElement) => !!v.canPlayType('application/vnd.apple.mpegurl'))
+      await player.evaluate((v: HTMLVideoElement) => v.pause())
+      const at = await guest.evaluate(() => performance.now())
+      await guest.getByLabel('Chất lượng').selectOption('Auto')
+      await guest.waitForFunction(() => {
+        const v = document.querySelector('video')
+        return !!v && !v.currentSrc.endsWith('.mp4') && v.readyState >= 2
+      })
+      const hlsStart = await player.evaluate(async (v: HTMLVideoElement) => {
+        await v.play()
+        return performance.now()
+      })
+      await guest.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 1)
+      assert.equal(chunk(), native ? 0 : 1)
+      assert.ok(calls.some(p => p.endsWith('.ts')))
+      assert.ok(!calls.some(p => p.includes('/users/me') || p.endsWith('/view')))
+      assert.equal(await db.watchHistory.count({ where: { episodeId } }), 0)
+      assert.equal(await db.movieViewEvent.count({ where: { episodeId } }), 0)
+      console.log('BENCH guest play ms', Math.round(start), 'switch HLS ms', Math.round(hlsStart - at), 'native', native, 'chunks', chunk())
+    } finally {
+      await guest.close()
+      if (previous === undefined) delete process.env.DEMO_RIGHTS_JSON
+      else process.env.DEMO_RIGHTS_JSON = previous
+    }
     const page = await browser.newPage({ reducedMotion: 'reduce', baseURL: origin })
     page.setDefaultTimeout(10000)
     const errors: string[] = []
@@ -171,6 +225,11 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const field = (name: string) => page.getByLabel(name, { exact: true })
     const text = (s: string) => page.getByText(s, { exact: true }).first()
+    for (const route of ['/movies', '/series', '/browse', '/terms', '/privacy', '/resend-verification', '/health']) {
+      await page.goto(route)
+      await page.locator('main').first().waitFor()
+      assert.doesNotMatch(await page.locator('body').innerText(), /404 ·|Không thể hiển thị trang/)
+    }
     await page.goto('/page-inconnue')
     await page.getByText(/404 ·/).waitFor()
     await page.goto('/')

@@ -267,6 +267,59 @@ test('published playback, protected files, view deduplication and session revoca
   assert.ok(!/storageKey|private\/|moviex_play/.test(response.text))
   const ticket = cookie(response)
   const names = ['video.mp4', 'master.m3u8', '360.m3u8', '360-00000.ts', track.body.id + '.vtt']
+  const demo = base + '/episodes/' + episode + '/demo-playback'
+  const grant = () => api.post(demo).set('Origin', origin)
+  const root = '/media/demo/' + episode + '/'
+  const source = await db.videoSource.findFirstOrThrow({
+    where: { episodeId: episode, type: 'MP4' }, include: { asset: true },
+  })
+  const rights = {
+    episodeId: episode, assetId: source.assetId, checksum: source.asset.checksum, license: 'test-pattern',
+    expires: new Date(Date.now() + 60000).toISOString(), subtitles: [{ id: track.body.id, assetId: sub.id }],
+  }
+  const previous = process.env.DEMO_RIGHTS_JSON
+  try {
+    process.env.DEMO_RIGHTS_JSON = '[]'
+    await grant().expect(403)
+    process.env.DEMO_RIGHTS_JSON = JSON.stringify([rights])
+    await api.post(demo).expect(403)
+    await grant().query({ preview: true }).expect(400)
+    const issued = await grant().expect(200)
+    const key = cookie(issued)
+    assert.match(String(issued.headers['set-cookie']), /HttpOnly.*SameSite=Strict/)
+    assert.doesNotMatch(issued.text, /moviex_demo|storageKey|checksum|private\//)
+    for (const name of names) {
+      await api.get(root + name).expect(401)
+      await api.head(root + name).set('Cookie', key).expect(200)
+      await api.get(root + name).set('Cookie', key).expect(200)
+    }
+    await api.get(root + names[0]).set('Cookie', key).set('Range', 'bytes=2-8').expect(206)
+    await api.get(root + names[0]).set('Cookie', key).set('Range', 'bytes=999999999-').expect(416)
+    await api.get(root + names[0]).set('Cookie', ticket).expect(401)
+    await file(names[0], key).expect(401)
+    await api.get('/media/demo/' + second + '/video.mp4').set('Cookie', key).expect(401)
+    await api.get(root + 'input.mp4').set('Cookie', key).expect(404)
+    process.env.DEMO_RIGHTS_JSON = JSON.stringify([{ ...rights, subtitles: [] }])
+    await api.get(root + names[4]).set('Cookie', key).expect(404)
+    for (const override of [{ checksum: '0'.repeat(64) }, { assetId: second }, { expires: new Date(0).toISOString() }]) {
+      process.env.DEMO_RIGHTS_JSON = JSON.stringify([{ ...rights, ...override }])
+      await grant().expect(403)
+      await api.get(root + names[3]).set('Cookie', key).expect(403)
+    }
+    process.env.DEMO_RIGHTS_JSON = JSON.stringify([rights])
+    await db.movie.update({ where: { id: movie }, data: { publishState: 'DRAFT' } })
+    try {
+      await grant().expect(404)
+      await api.get(root + names[1]).set('Cookie', key).expect(404)
+    } finally {
+      await db.movie.update({ where: { id: movie }, data: { publishState: 'PUBLISHED' } })
+    }
+    process.env.DEMO_RIGHTS_JSON = '[]'
+    for (const name of names) await api.get(root + name).set('Cookie', key).expect(403)
+  } finally {
+    if (previous === undefined) delete process.env.DEMO_RIGHTS_JSON
+    else process.env.DEMO_RIGHTS_JSON = previous
+  }
   for (const name of names) await api.get(url + name).expect(401)
   await api.get('/media/playback/' + second + '/video.mp4').set('Cookie', ticket).expect(401)
   await file('..%2Finput.mp4', ticket).expect(404)

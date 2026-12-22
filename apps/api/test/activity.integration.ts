@@ -104,6 +104,15 @@ test('concurrent bookmarks, ownership, filters and resume on a second login', as
   await put(favorites + '/' + draft).expect(404)
   await Promise.all([put(path).expect(200), put(path).expect(200)])
   await remove(path, b).expect(200)
+  const batch = (movieIds: string[], auth = a) => api.post(base + favorites + '/status').set('Authorization', auth).send({ movieIds })
+  await batch([]).expect(400)
+  await batch(Array(51).fill(movie)).expect(400)
+  await batch(['bad id']).expect(400)
+  await api.post(base + favorites + '/status').send({ movieIds: [movie] }).expect(401)
+  for (const auth of [a, b]) {
+    const result = await batch([movie, movie, draft], auth).expect(200)
+    assert.deepEqual(result.body.items, [{ movieId: movie, saved: auth === a }])
+  }
   assert.equal((await get(path, b)).body.bookmarked, false)
   assert.equal((await get(path, await login(first))).body.bookmarked, true)
   assert.equal((await get(favorites + '?genre=' + genre + '&q=Trăng&kind=TV_SERIES&sort=rating&limit=1').expect(200)).body.total, 1)

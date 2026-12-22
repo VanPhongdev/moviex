@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Monitor, SkipBack, SkipForward } from 'lucide-react'
 import { detail, episodes, me, watch, type Detail, type Settings } from '../services/models'
@@ -9,6 +9,7 @@ import {
   message,
   request,
   scope,
+  signIn,
   toast,
   useData,
   useSession,
@@ -56,22 +57,26 @@ export function saver(id: string, initial: Resume, conflict: () => void) {
     })
   }
 }
-const grant = (id: string, signal?: AbortSignal) =>
-  request<Ticket>('/episodes/' + id + '/playback', 'POST', undefined, true, signal)
+const grant = (id: string, guest: boolean, signal?: AbortSignal) =>
+  request<Ticket>('/episodes/' + id + (guest ? '/demo-playback' : '/playback'), 'POST', undefined, !guest, signal)
 export default function Player() {
   const id = encodeURIComponent(useParams().episodeId ?? '')
+  const guest = !useSession(s => s.user)
   const [attempt, retry] = useState(0)
   const query = useQuery({
     queryKey: [...scope('player/' + id, true), attempt],
     gcTime: 0,
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
-      await writes
-      const ticket = await grant(id, signal)
+      if (!guest) await writes
+      const ticket = await grant(id, guest, signal)
+      if (guest) return { ticket, initial: { revision: 0, resumeSeconds: 0, completed: false, durationSeconds: ticket.durationSeconds } }
       const initial = await request<Resume>(history + id, 'GET', undefined, true, signal)
       return { ticket, initial }
     },
   })
+  if (guest && query.error instanceof ApiError && query.error.status === 403)
+    return <Navigate replace to={signIn()} />
   return (
     <main className="page wrap">
       <Result query={query}>
@@ -91,10 +96,11 @@ function Screen({
   initial: Resume
   reload: () => void
 }) {
+  const guest = !useSession(s => s.user)
   const navigate = useNavigate()
   const info = useData<Detail>('/movies/' + ticket.movieSlug)
   const settings = useData<Settings>('/settings/public')
-  const all = episodes(info.data)
+  const all = episodes(info.data).filter(e => !guest || e.demoPlayable)
   const index = all.findIndex((e) => e.id === id)
   const previous = all[index - 1],
     next = index >= 0 ? all[index + 1] : undefined
@@ -109,7 +115,7 @@ function Screen({
   const [buffer, busy] = useState(true)
   const [hls, support] = useState(false)
   const [stale, block] = useState(false)
-  const [save] = useState(() => saver(id, initial, () => block(true)))
+  const [save] = useState(() => guest ? () => {} : saver(id, initial, () => block(true)))
   const active = useRef(false)
   const offset = useRef(resumeAt(initial))
   const resume = useRef(continued)
@@ -126,10 +132,10 @@ function Screen({
     const controller = new AbortController()
     const renew = setInterval(
       () =>
-        grant(id, controller.signal).catch(() => {
+        grant(id, guest, controller.signal).catch(() => {
           if (mounted) fail('Không gia hạn được quyền phát.')
         }),
-      Math.max(5, ticket.expiresIn - 60) * 1000,
+      Math.max(ticket.expiresIn / 2, ticket.expiresIn - 60) * 1000,
     )
     function persist() {
       if (active.current) save(el.currentTime)
@@ -140,7 +146,7 @@ function Screen({
     let sending = false,
       played = 0
     const threshold = Math.min(30, ticket.durationSeconds / 2)
-    const views = setInterval(async () => {
+    const views = guest ? undefined : setInterval(async () => {
       if (el.paused || el.readyState < 2 || counted.current) return
       played += 0.5
       if (played < threshold || sending) return
@@ -206,7 +212,7 @@ function Screen({
       window.removeEventListener('pagehide', persist)
       window.removeEventListener('keydown', key)
     }
-  }, [id, save, ticket])
+  }, [id, save, ticket, guest])
   useEffect(() => {
     const el = video.current!
     let disposed = false,
@@ -222,11 +228,17 @@ function Screen({
           (s.type === 'HLS_VARIANT' && String(s.height) === source),
       )
       if (!stream) throw new Error()
-      if (source === 'MP4' || native) el.src = stream.url
+      support(native || typeof MediaSource !== 'undefined')
+      if (source === 'MP4' || native) {
+        el.src = stream.url
+        return
+      }
       const { default: Hls } = await import('hls.js')
       if (disposed) return
-      support(native || Hls.isSupported())
-      if (source === 'MP4' || native) return
+      if (!Hls.isSupported()) {
+        support(false)
+        throw new Error()
+      }
       const instance = new Hls()
       destroy = () => instance.destroy()
       instance.on(Hls.Events.ERROR, (_, data) => {
@@ -373,7 +385,7 @@ function Screen({
             </label>
           </>
         )}
-        {movie && <Report id={movie.id} />}
+        {!guest && movie && <Report id={movie.id} />}
       </div>
       <p className="muted">
         K phát hoặc dừng · ← → tua 10 giây · M bật/tắt tiếng · F toàn màn hình · T rạp phim

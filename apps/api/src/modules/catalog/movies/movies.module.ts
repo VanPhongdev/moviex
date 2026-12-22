@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query } from '@nestjs/common'
 import { ApiOkResponse } from '@nestjs/swagger'
 import { Current, type Principal } from '../../auth/policy.js'
-import { Browse, CreditsInput, EditMovie, MovieInput, Page, Search } from '../catalog.dto.js'
+import { AdminPage, Browse, CreditsInput, EditMovie, MovieInput, Page, Search } from '../catalog.dto.js'
 import { Admin, Catalog, Paginated, Updated } from '../http.js'
 import { MovieAdmin } from './admin.service.js'
 import { PublicMovies } from './public.service.js'
@@ -42,7 +42,7 @@ class AdminMoviesController {
   constructor(private readonly movies: MovieAdmin) {}
 
   @Get() @Paginated('Tất cả trạng thái, kể cả thùng rác')
-  list(@Query() query: Page) { return this.movies.list(query) }
+  list(@Query() query: AdminPage) { return this.movies.list(query) }
 
   @Get(':id')
   get(@Param('id') id: string) { return this.movies.get(id) }

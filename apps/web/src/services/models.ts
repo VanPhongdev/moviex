@@ -1,6 +1,6 @@
 export type Page<T> = { items: T[]; page: number; total: number; totalPages: number }
 export type Label = { id: string; name: string; slug: string }
-export type Episode = { id: string; number: number; title: string; playable: boolean }
+export type Episode = { id: string; number: number; title: string; playable: boolean; demoPlayable?: boolean }
 export type Film = {
   id: string
   title: string
@@ -17,6 +17,7 @@ export type Film = {
   quality: string | null
   durationSeconds: number | null
   playable: boolean
+  demoPlayable?: boolean
   language: string
   ratingCount: number
   ratingAverage: number | null

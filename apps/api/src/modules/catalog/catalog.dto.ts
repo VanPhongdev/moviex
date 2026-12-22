@@ -43,6 +43,13 @@ export class Search extends Page {
   @ApiPropertyOptional() @defined() @text(100) q?: string
 }
 
+export class AdminPage extends Search {
+  @ApiPropertyOptional() @defined() @Matches(/^[A-Za-z0-9_-]{1,36}(,[A-Za-z0-9_-]{1,36}){0,49}$/)
+  ids?: string
+  @ApiPropertyOptional() @defined() @IsIn(['deleted','active','disabled','DRAFT','PUBLISHED','TV_SERIES','MOVIE'])
+  filter?: 'deleted' | 'active' | 'disabled' | 'DRAFT' | 'PUBLISHED' | 'TV_SERIES' | 'MOVIE'
+}
+
 export class Browse extends Search {
   @genresFilter() genre?: string
   @genresFilter() country?: string

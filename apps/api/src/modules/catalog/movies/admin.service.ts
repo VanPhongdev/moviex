@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common'
 import type { Principal } from '../../auth/policy.js'
-import { type MovieInput, type EditMovie, type Page } from '../catalog.dto.js'
+import { AdminPage, type MovieInput, type EditMovie } from '../catalog.dto.js'
 import { CatalogStore, checkPatch, date, pageOf, paging, required, type Tx } from '../store.js'
 import { checkAsset } from '../media.js'
 import { release } from '../../activity/events.js'
@@ -50,11 +50,19 @@ async function validate(tx: Tx, input: EditMovie, old?: { releaseYear: number, r
 export class MovieAdmin {
   constructor(private readonly store: CatalogStore) {}
 
-  async list(query: Page) {
+  async list(query: AdminPage) {
+    const { q, filter, ids } = query
+    const where: import('../../../generated/prisma/client.js').Prisma.MovieWhereInput = {
+      id: ids ? { in: ids.split(',') } : undefined,
+      deletedAt: filter === 'deleted' ? { not: null } : filter ? null : undefined,
+      kind: filter === 'MOVIE' || filter === 'TV_SERIES' ? filter : undefined,
+      publishState: filter === 'DRAFT' || filter === 'PUBLISHED' ? filter : undefined,
+      OR: q ? [{ id: { contains: q } }, { title: { contains: q } }, { originalTitle: { contains: q } }, { slug: { contains: q } }] : undefined,
+    }
     const db = this.store.db
     const [rows, total] = await db.$transaction([
-      db.movie.findMany({ ...paging(query), orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] }),
-      db.movie.count(),
+      db.movie.findMany({ where, ...paging(query), orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] }),
+      db.movie.count({ where }),
     ])
     return pageOf(rows, total, query)
   }

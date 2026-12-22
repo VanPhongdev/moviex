@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
-import { useMutation, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, useMutation, type UseQueryResult } from '@tanstack/react-query'
 import { art, detail, me, type Film, type Page } from './services/models'
 import {
   cache,
@@ -114,11 +114,45 @@ export function Pager({
     </div>
   )
 }
+const illustrations = import.meta.glob<string>('./assets/poster-*.webp', { eager: true, query: '?url', import: 'default' })
+
+type Pending = { id: string; signal: AbortSignal; resolve: (v: { bookmarked: boolean }) => void; reject: (e: unknown) => void }
+const batches = new Map<number, Pending[]>()
+
+function bookmarkStatus(id: string, epoch: number, signal: AbortSignal) {
+  return new Promise<{ bookmarked: boolean }>((resolve, reject) => {
+    const group = batches.get(epoch) ?? []
+    group.push({ id, signal, resolve, reject })
+    if (group.length > 1) return
+    batches.set(epoch, group)
+    setTimeout(async () => {
+      batches.delete(epoch)
+      const pending = group.filter(item => !item.signal.aborted)
+      while (pending.length) {
+        const batch = pending.splice(0, 50)
+        try {
+          if (epoch !== useSession.getState().epoch) throw new Error()
+          const movieIds = [...new Set(batch.map(item => item.id))]
+          const result = await request<{ items: { movieId: string; saved: boolean }[] }>(
+            me + '/bookmarks/status', 'POST', { movieIds }, true)
+          const states = new Map(result.items.map(item => [item.movieId, item.saved]))
+          for (const item of batch) item.resolve({ bookmarked: states.get(item.id) ?? false })
+        } catch (error) {
+          for (const item of batch) item.reject(error)
+        }
+      }
+    }, 150)
+  })
+}
+
 export function Bookmark({ id }: { id: string }) {
   const { user, epoch } = useSession()
   const navigate = useNavigate()
   const path = me + '/bookmarks/' + id
-  const status = useData<{ bookmarked: boolean }>(path, true)
+  const status = useQuery({
+    queryKey: scope(path, true), enabled: !!user,
+    queryFn: ({ signal }) => bookmarkStatus(id, epoch, signal),
+  })
   const saved = status.data?.bookmarked
   const key = scope(path, true)
   const action = useMutation({
@@ -166,8 +200,8 @@ export function Poster({ film }: { film: Pick<Film, 'slug' | 'title'> & { poster
       role="img"
       aria-label={'Minh họa ' + film.title}
       className={'poster ' + (index >= 0 ? 'illustration' : 'missing')}
-      style={{ backgroundPosition: (index % 5) * 25 + '% ' + (index >= 5 ? 100 : 0) + '%' }}
     >
+      {index >= 0 && <img src={illustrations['./assets/poster-' + index + '.webp']} width={323} height={485} loading="lazy" alt="" />}
       {index < 0 && film.title}
       <small>{index < 0 ? 'Chưa có ảnh' : 'Minh họa'}</small>
     </div>
@@ -254,19 +288,32 @@ export function Shelf({
   path,
   more,
   top = false,
+  defer = false,
 }: {
   title: string
   path: string
   more?: string
   top?: boolean
+  defer?: boolean
 }) {
-  const query = useData<Page<Film>>(path, path.startsWith(me))
+  const marker = useRef<HTMLDivElement>(null)
+  const [ready, setReady] = useState(!defer || typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    if (ready || !marker.current) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setReady(true)
+    }, { rootMargin: '240px' })
+    observer.observe(marker.current)
+    return () => observer.disconnect()
+  }, [ready])
+  const query = useData<Page<Film>>(path, path.startsWith(me), ready)
+  if (!ready || query.isPending) return <div ref={marker} className="rail" style={{ minHeight: 320 }} aria-label="Đang tải danh sách" />
   return (
     <Result query={query}>
       {(data) =>
         data.items.length > 0 && (
           <Carousel title={title} more={more}>
-            {data.items.map((film, i) => (
+            {(top ? data.items.slice(0, 10) : data.items).map((film, i) => (
               <Card film={film} key={film.id} rank={top ? i + 1 : undefined} />
             ))}
           </Carousel>

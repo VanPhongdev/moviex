@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Query } from
 import { Current, type Principal } from '../../auth/policy.js'
 import { Admin, Catalog, Paginated, Updated } from '../http.js'
 import { BadRequestException, ConflictException } from '@nestjs/common'
-import { BannerInput, EditBanner, Page } from '../catalog.dto.js'
+import { AdminPage, BannerInput, EditBanner, Page } from '../catalog.dto.js'
 import { CatalogStore, checkPatch, date, pageOf, paging, required, visible, type Tx } from '../store.js'
 import { artwork, checkAsset, publicId } from '../media.js'
 
@@ -65,11 +65,18 @@ class AdminBannerController {
   constructor(private readonly store: CatalogStore) {}
 
   @Get() @Paginated('Bao gồm bản ghi xóa mềm')
-  async list(@Query() query: Page) {
+  async list(@Query() query: AdminPage) {
+    const { q, filter, ids } = query
+    const where = {
+      id: ids ? { in: ids.split(',') } : undefined,
+      deletedAt: filter === 'deleted' ? { not: null } : filter ? null : undefined,
+      enabled: filter === 'disabled' ? false : filter === 'active' ? true : undefined,
+      OR: q ? [{ id: { contains: q } }, { title: { contains: q } }, { movieId: { contains: q } }] : undefined,
+    }
     const db = this.store.db
     const [items, total] = await db.$transaction([
-      db.banner.findMany({ ...paging(query), orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] }),
-      db.banner.count(),
+      db.banner.findMany({ where, ...paging(query), orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] }),
+      db.banner.count({ where }),
     ])
     return pageOf(items, total, query)
   }

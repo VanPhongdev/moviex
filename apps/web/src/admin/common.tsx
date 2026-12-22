@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useBlocker } from 'react-router-dom'
+import { useEffect, useRef, useCallback, useState, type ReactNode } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { ApiError, invalidate, message, request, scope, toast } from '../services/session'
 import type { Page } from '../services/models'
@@ -45,59 +46,70 @@ export function useWrite() {
   }
 }
 export type Write = ReturnType<typeof useWrite>
+function snapshot(form: HTMLFormElement) {
+  const data = new FormData(form)
+  // Option order can change when a selector fetches another page. Credit order is significant.
+  for (const name of ['genreIds', 'countryIds']) {
+    const values = data.getAll(name).map(String).sort()
+    data.delete(name)
+    for (const value of values) data.append(name, value)
+  }
+  return JSON.stringify([...data].filter(([, value]) => typeof value === 'string'))
+}
+
 export function useDirty() {
-  const [dirty, set] = useState(false)
+  const form = useRef<HTMLFormElement | null>(null)
+  const baseline = useRef('')
+  const ref = useCallback((node: HTMLFormElement | null) => {
+    form.current = node
+    if (node) baseline.current = snapshot(node)
+  }, [])
+  const changed = useCallback(() => !!form.current && snapshot(form.current) !== baseline.current, [])
+  const blocker = useBlocker(changed)
   useEffect(() => {
-    if (!dirty) return
+    if (blocker.state === 'blocked') {
+      if (discard()) blocker.proceed()
+      else blocker.reset()
+    }
+  }, [blocker])
+  useEffect(() => {
     function unload(e: BeforeUnloadEvent) {
+      if (!changed()) return
       e.preventDefault()
       e.returnValue = true
     }
-    function click(e: MouseEvent) {
-      if ((e.target as Element).closest('a') && !discard()) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
-    }
     window.addEventListener('beforeunload', unload)
-    document.addEventListener('click', click, true)
-    return () => {
-      window.removeEventListener('beforeunload', unload)
-      document.removeEventListener('click', click, true)
-    }
-  }, [dirty])
+    return () => window.removeEventListener('beforeunload', unload)
+  }, [changed])
+  function saved() {
+    if (form.current) baseline.current = snapshot(form.current)
+  }
   return {
-    set,
+    ref, saved,
     close: (fn: () => void) => {
-      if (!dirty || discard()) {
-        set(false)
+      if (!changed() || discard()) {
+        saved()
         fn()
       }
     },
   }
 }
 const discard = () => confirm('Bỏ các thay đổi chưa lưu?')
-export function useAll<T>(resource: string, enabled = true) {
-  const path = '/admin/' + resource
+
+export function usePage<T>(resource: string, search: string, page: number, limit = 20) {
+  const [q, set] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => set(search.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [search])
+  const path = '/admin/' + resource + (resource.includes('?') ? '&' : '?') +
+    new URLSearchParams({ page: String(page), limit: String(limit), ...(q && { q }) })
   return useQuery({
-    queryKey: [...scope(path, true), 'all'],
-    enabled,
-    queryFn: async ({ signal }) => {
-      const rows: T[] = []
-      for (let page = 1; ; page++) {
-        const data = await request<Page<T>>(
-          path + (path.includes('?') ? '&' : '?') + 'limit=100&page=' + page,
-          'GET',
-          undefined,
-          true,
-          signal,
-        )
-        rows.push(...data.items)
-        if (page >= data.totalPages) return rows
-      }
-    },
+    queryKey: scope(path, true),
+    queryFn: ({ signal }) => request<Page<T>>(path, 'GET', undefined, true, signal),
   })
 }
+
 export function Table({ heads, rows }: { heads: string[]; rows: ReactNode[][] }) {
   return rows.length ? (
     <div className="gridScroll" tabIndex={0} aria-label={heads.join(', ')}>
@@ -150,6 +162,7 @@ export function Options({ values }: { values: string[] }) {
 }
 export function Choices<T extends { id: string }>({
   resource,
+  onSelect,
   label,
   filter = () => true,
   selected = [],
@@ -158,6 +171,7 @@ export function Choices<T extends { id: string }>({
   name,
 }: {
   resource: string
+  onSelect?: (id: string) => void
   label: (r: T) => string
   filter?: (r: T) => boolean
   selected?: string[]
@@ -165,31 +179,48 @@ export function Choices<T extends { id: string }>({
   required?: boolean
   name: string
 }) {
-  const query = useAll<T>(resource)
-  if (query.isError)
-    return (
-      <Button type="button" onClick={() => query.refetch()}>
-        Tải lại lựa chọn
-      </Button>
-    )
+  const [q, find] = useState('')
+  const [page, go] = useState(1)
+  const [ids, set] = useState(() => selected.filter(Boolean))
+  const query = usePage<T>(resource, q, page)
+  const rows = (query.data?.items ?? []).filter(filter)
+  const missing = ids.filter(id => !rows.some(r => r.id === id))
+  const base = resource.split('?')[0]
+  const users = base === 'users'
+  const hydrate = users ? '/admin/users/' + missing[0] : '/admin/' + base + '?limit=50&ids=' + missing.join(',')
+  const pinned = useQuery({
+    queryKey: scope(hydrate, true),
+    enabled: !!missing.length && !!query.data && base !== 'media' && (!users || !multiple),
+    queryFn: async ({ signal }) => {
+      const data = await request<T | Page<T>>(hydrate, 'GET', undefined, true, signal)
+      return 'items' in data ? data.items : [data]
+    },
+  })
   return (
-    <Result query={query}>
-      {(rows) => (
-        <select
-          name={name}
-          required={required}
-          multiple={multiple}
-          defaultValue={multiple ? selected : (selected[0] ?? '')}
-        >
-          {!multiple && <option value="">Chọn…</option>}
-          {rows.filter(filter).map((r) => (
-            <option key={r.id} value={r.id}>
-              {label(r)}
-            </option>
-          ))}
-        </select>
+    <>
+      <select name={name} required={required} multiple={multiple} value={multiple ? ids : (ids[0] ?? '')}
+        onChange={e => {
+          const values = Array.from(e.currentTarget.selectedOptions, o => o.value).filter(Boolean)
+          set(values)
+          onSelect?.(values[0] ?? '')
+        }}>
+        {!multiple && <option value="">Chọn…</option>}
+        {missing.map(id => {
+          const item = pinned.data?.find(r => r.id === id)
+          return <option key={id} value={id}>{item ? label(item) : id}</option>
+        })}
+        {rows.map(r => <option key={r.id} value={r.id}>{label(r)}</option>)}
+      </select>
+      {(q || page > 1 || (query.data?.totalPages ?? 0) > 1) && (
+        <div className="row">
+          <input type="search" aria-label={'Tìm ' + name} maxLength={100} value={q}
+            onChange={e => { find(e.target.value); go(1) }} />
+          <button type="button" disabled={page <= 1} onClick={() => go(page - 1)}>Trước</button>
+          <button type="button" disabled={page >= (query.data?.totalPages ?? 0)} onClick={() => go(page + 1)}>Sau</button>
+        </div>
       )}
-    </Result>
+      {query.isError && <Button type="button" onClick={() => query.refetch()}>Tải lại lựa chọn</Button>}
+    </>
   )
 }
 export { Button, Result }

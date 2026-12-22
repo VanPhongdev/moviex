@@ -1,3 +1,4 @@
+import { demoRights } from './demo.js'
 import { available } from '../../common/settings.js'
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common'
 import { randomBytes, createHash } from 'node:crypto'
@@ -39,12 +40,14 @@ export async function send(req: Request, res: Response, key: string, file: strin
   catch { res.destroy(); return false }
 }
 
+type DemoTicket = { episode: string, asset: string, expires: number, started?: never }
 type Ticket = Principal & { episode: string, preview: boolean, asset: string, expires: number, started?: number }
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 const ttl = 900000
 
 @Injectable()
 export class Playback {
+  private readonly demos = new Map<string, DemoTicket>()
   private readonly tickets = new Map<string, Ticket>()
   constructor(private readonly prisma: PrismaService) {}
 
@@ -55,11 +58,11 @@ export class Playback {
       select: {
         id: true, durationSeconds: true, season: { select: { movie: { select: { slug: true } } } },
         sources: { where: readySource, select: {
-          type: true, height: true, bitrate: true, assetId: true, asset: { select: { storageKey: true } },
+          type: true, height: true, bitrate: true, assetId: true, asset: { select: { checksum: true, storageKey: true } },
         }, orderBy: { height: 'desc' } },
         subtitles: { where: { deletedAt: null, state: 'READY', asset: {
           kind: 'SUBTITLE', state: 'READY', isPublic: false, deletedAt: null,
-        } }, select: { id: true, language: true, label: true, asset: { select: { storageKey: true } } } },
+        } }, select: { id: true, assetId: true, language: true, label: true, asset: { select: { storageKey: true } } } },
       },
     }))
     const source = row.sources.find(s => s.type === 'MP4')
@@ -81,13 +84,51 @@ export class Playback {
     const path = '/media/playback/' + row.id + '/'
     this.tickets.set(hash(token), { ...user, episode: row.id, asset: row.source.assetId, preview, expires: now + ttl })
     res.cookie('moviex_play', token, { path, httpOnly: true, sameSite: 'strict', maxAge: ttl, secure: false })
+    return this.describe(row, path, ttl)
+  }
+
+  private describe(row: Awaited<ReturnType<Playback['episode']>>, path: string, lifetime: number) {
     return {
-      episodeId: row.id, movieSlug: row.season.movie.slug, expiresIn: ttl / 1000, durationSeconds: row.durationSeconds,
+      episodeId: row.id, movieSlug: row.season.movie.slug, expiresIn: Math.floor(lifetime / 1000), durationSeconds: row.durationSeconds,
       sources: row.sources.map(({ type, bitrate, height }) => ({
         type, height, bitrate, url: path + (type === 'MP4' ? 'video.mp4' : type === 'HLS_MASTER' ? 'master.m3u8' : height + '.m3u8'),
       })),
       subtitles: row.subtitles.map(({ id, language, label }) => ({ language, label, url: path + id + '.vtt' })),
     }
+  }
+
+  private async demo(id: string) {
+    const rule = demoRights().find(r => r.episodeId === id)
+    if (!rule) throw new ForbiddenException()
+    await available(this.prisma.client)
+    const row = await this.episode(id, false)
+    if (row.source.assetId !== rule.assetId || row.source.asset.checksum !== rule.checksum ||
+        Date.parse(rule.expires) <= Date.now()) throw new ForbiddenException()
+    row.subtitles = row.subtitles.filter(s => rule.subtitles.some(t => t.id === s.id && t.assetId === s.assetId))
+    return { row, until: Date.parse(rule.expires) }
+  }
+
+  async issueDemo(id: string, res: Response) {
+    const { row, until } = await this.demo(id)
+    for (const name of ['video.mp4', 'master.m3u8']) await disk.file(row.source.asset.storageKey, name)
+    const now = Date.now()
+    const duration = Math.min(ttl, until - now)
+    if (duration < 1000) throw new ForbiddenException()
+    for (const [key, value] of this.demos) if (value.expires <= now) this.demos.delete(key)
+    if (this.demos.size >= 1000) throw new ConflictException()
+    const token = randomBytes(32).toString('base64url')
+    const path = '/media/demo/' + id + '/'
+    this.demos.set(hash(token), { episode: id, asset: row.source.assetId, expires: now + duration })
+    res.cookie('moviex_demo', token, { path, httpOnly: true, sameSite: 'strict', maxAge: duration, secure: res.req.secure })
+    return this.describe(row, path, duration)
+  }
+
+  private async demoContext(req: Request, id: string) {
+    const ticket = this.demos.get(hash(parse(req.headers.cookie ?? '').moviex_demo ?? ''))
+    if (!ticket || ticket.episode !== id || ticket.expires <= Date.now()) throw new UnauthorizedException()
+    const { row } = await this.demo(id)
+    if (ticket.asset !== row.source.assetId) throw new UnauthorizedException()
+    return { row, ticket }
   }
 
   private async context(req: Request, id: string) {
@@ -105,8 +146,8 @@ export class Playback {
     return { row, ticket }
   }
 
-  async stream(req: Request, res: Response, id: string, name: string) {
-    const { row, ticket } = await this.context(req, id)
+  async stream(req: Request, res: Response, id: string, name: string, demo = false) {
+    const { row, ticket } = await (demo ? this.demoContext(req, id) : this.context(req, id))
     const sub = row.subtitles.find(s => s.id + '.vtt' === name)
     if (sub) return send(req, res, sub.asset.storageKey, 'track.vtt', 'text/vtt; charset=utf-8')
     const variant = /^(\d+)(?:\.m3u8|-\d{5}\.ts)$/.exec(name)
@@ -114,7 +155,7 @@ export class Playback {
         !(variant && row.sources.some(s => s.type === 'HLS_VARIANT' && String(s.height) === variant[1]))) throw new NotFoundException()
     const mime = name.endsWith('.ts') ? 'video/mp2t' : name === 'video.mp4' ? 'video/mp4' : 'application/vnd.apple.mpegurl'
     const started = Date.now()
-    if (await send(req, res, row.source.asset.storageKey, name, mime) && mime.startsWith('video/')) ticket.started ??= started
+    if (await send(req, res, row.source.asset.storageKey, name, mime) && !demo && mime.startsWith('video/')) ticket.started ??= started
   }
 
   async view(req: Request, id: string) {

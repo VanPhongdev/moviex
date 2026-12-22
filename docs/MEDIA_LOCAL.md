@@ -55,6 +55,29 @@ Chào mừng đến MovieX
 4. Xem probe cho codec nguồn, kích thước, thời lượng và audio. MP4 xuất H.264 yuv420p, track âm thanh đầu tiên nếu có được mã hóa AAC stereo. Chưa hỗ trợ chọn nhiều audio. Các playlist VOD dùng segment TS tương đối khoảng 4 giây. Mức HLS cao nhất 1080p, không nâng độ phân giải. Chỉ gắn bộ nguồn mới trong transaction sau khi hoàn thành. Bản đang phát vẫn dùng bộ cũ đến khi chuyển nguồn, sau đó phải xin lại ticket.
 5. Gắn phụ đề, thumbnail, rồi publish tập. Phim lẻ tự đồng bộ mùa kỹ thuật. TV cần publish cả mùa và phim để User xem. Có thể công khai metadata phim trước. Preview nháp cần ADMIN và preview=true. Không xuất bản tập khi thiếu nguồn READY.
 
+<a id="guest-demo"></a>
+## Cấp quyền demo local
+
+1. Chỉ chọn nội dung có chứng cứ quyền cho hình, âm thanh, video và từng bản phụ đề. Dùng quy trình upload Admin và công khai đủ phim, mùa, tập. Không tự cấp quyền cho toàn bộ seed.
+2. Dùng GET /api/v1/admin/episodes/:id/sources với quyền Admin để xác định nguồn MP4 và HLS_MASTER cùng assetId, cùng tập, READY. Đối chiếu giá trị trong MySQL local bằng truy vấn chỉ đọc dưới đây. Worker mới tính SHA-256 của video.mp4 khi tạo asset đầu ra. Asset cũ thiếu checksum không đủ điều kiện, không tự gán checksum của file đầu vào.
+
+```sql
+SELECT v.episodeId, v.assetId, a.checksum
+FROM VideoSource v JOIN MediaAsset a ON a.id = v.assetId
+WHERE v.type = 'MP4' AND v.state = 'READY' AND a.state = 'READY'
+  AND v.deletedAt IS NULL AND a.deletedAt IS NULL AND a.checksum IS NOT NULL
+ORDER BY v.episodeId;
+```
+
+3. Đặt biến một dòng trong apps/api/.env theo mẫu cấu trúc, thay tất cả giá trị minh họa bằng dữ liệu đã kiểm tra. expires là UTC ISO kết thúc Z trong thời hạn được phép, license là tham chiếu hồ sơ quyền. subtitles để [] nếu không cấp track. Không lưu khóa, token hay giấy tờ cá nhân ở đây.
+
+```dotenv
+DEMO_RIGHTS_JSON='[{"episodeId":"ID_TAP","assetId":"ID_VIDEO","checksum":"SHA256_HEX_64_KY_TU","expires":"YYYY-MM-DDTHH:mm:ssZ","license":"MA_HO_SO","subtitles":[{"id":"ID_TRACK","assetId":"ID_VTT"}]}]'
+```
+
+4. Khởi động lại Nest và kiểm tra chi tiết phim trong cửa sổ Guest. Mẫu trên không hợp lệ cho tới khi thay giá trị. Danh sách tối đa 100 tập, mỗi tập tối đa 32 track. JSON sai hoặc trùng episodeId làm cả danh sách bị từ chối. Dùng [] để tắt. Gỡ công khai ngay để chặn các request mới hoặc bỏ mục cấu hình rồi khởi động lại API. Không thể thu lại byte đã nhận.
+5. Vé lưu hash trong RAM tách khỏi vé phiên, tối đa 1000 vé demo, giới hạn 900 giây hoặc thời gian quyền còn lại. Cookie Strict theo đường dẫn tập, Secure khi kết nối HTTPS trực tiếp. Grant và mỗi tệp kiểm tra trạng thái DB, liên kết asset và checksum được lưu khi chuyển mã. Phải giữ ổ lưu riêng, không thay file trực tiếp ngoài CMS. Không tính view, ghi lịch sử hay resume cho Guest. Sau restart cần xin vé mới. Chỉ xem với quyền hợp lệ, không có chế độ preview Guest.
+
 ## Phát và tính lượt xem
 
 Web gọi POST /api/v1/episodes/:id/playback bằng Bearer qua Vite, sau đó đặt URL trả về vào video hoặc HLS.js. Giữ nguyên host, không trộn localhost với 127.0.0.1. Dùng credentials cùng origin. Không đưa token vào URL. HLS không mã hóa, không có endpoint khóa. Mọi tệp private qua controller kiểm tra cookie và DB. Không chia sẻ thư mục storage qua static server.

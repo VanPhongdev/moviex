@@ -478,7 +478,7 @@ export function SettingsForm() {
       {(s) => (
         <form
           className="stack box"
-          onChange={() => dirty.set(true)}
+          ref={dirty.ref}
           onSubmit={(e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
@@ -501,7 +501,7 @@ export function SettingsForm() {
                   autoplayNext: f.has('auto'),
                 },
               },
-              () => dirty.set(false),
+              () => dirty.saved(),
             )
           }}
         >

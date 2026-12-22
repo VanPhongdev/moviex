@@ -9,6 +9,7 @@
 | GET /test/admin chỉ trong test | 401 | 403 | 204 |
 | Metadata đã publish, banner đang hoạt động | Có | Có | Có |
 | Đăng ký, đăng nhập, khôi phục | Có | Qua luồng tài khoản | Qua luồng tài khoản |
+| Demo chỉ định theo tập, nguồn và track | Vé demo, không ghi tiến độ | Vé phiên | Vé phiên |
 | Phát phim, tập, phụ đề private | Không | Đã xác minh | Đã xác minh |
 | Hồ sơ, phiên, lịch sử, bookmark, thông báo | Không | Của mình | Của mình |
 | Xem điểm và bình luận công khai | Có | Có | Có |

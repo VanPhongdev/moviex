@@ -198,9 +198,18 @@ RELEASE dành cho người đã lưu phim và bật releases khi nội dung xu�
 
 Response có Cache-Control no-store. Web dùng cache RAM riêng theo userId, phiên, tài nguyên và query. Không dùng localStorage. Khi đổi tài khoản, logout hoặc refresh thất bại, hủy request cũ và xóa cache cá nhân trước khi render phiên sau. Sau thao tác ghi, làm mới các danh sách liên quan, thống kê và gợi ý. Khi chấm điểm, cập nhật cả chi tiết và danh sách công khai. Khi đọc hoặc xóa thông báo, làm mới số chưa đọc.
 
+## Bổ sung tương thích · quyền demo và truy vấn theo lô
+
+- Danh sách và chi tiết phim bổ sung demoPlayable. Phim bộ có ít nhất một tập được cấp quyền thì trường này đúng. Xét lại trên từng episode ở chi tiết và GET /seasons/:id/episodes. playable vẫn chỉ phản ánh nguồn kỹ thuật. Không cấp quyền bằng các cờ giao diện.
+- POST /api/v1/episodes/:id/demo-playback không yêu cầu Bearer, yêu cầu Origin khớp WEB_ORIGIN, không nhận query preview. Trả 200 cùng cấu trúc playback, URL dưới /media/demo/:id/ và cookie HttpOnly moviex_demo. Sai query 400, thiếu quyền hoặc Origin sai 403, thiếu nguồn 404, hết chỗ cấp 409, quá 30 yêu cầu/IP/phút 429, bảo trì 503. Không trả checksum, định danh giấy phép hay mã vé.
+- GET và HEAD /media/demo/:id/:file dùng vé demo, kiểm tra lại từng request. MP4 hỗ trợ 206/416, playlist master, variant, segment TS và VTT chỉ định. Vé thiếu/sai/hết hạn 401, quyền bị rút 403, nội dung ẩn hoặc tệp không hợp lệ 404. Không có thao tác view cho Guest. [Quy tắc chi tiết](MEDIA_LOCAL.md#guest-demo).
+- POST /api/v1/users/me/bookmarks/status yêu cầu Bearer, body `{"movieIds":["demo-movie-0","demo-movie-0"]}`. Từ 1 đến 50 ID, mỗi ID 1–36 ký tự chữ số ASCII, gạch dưới hoặc gạch nối. Lỗi DTO 400. Ví dụ 200 `{"items":[{"movieId":"demo-movie-0","saved":false}]}`. Loại trùng, bỏ phim không hiển thị, không đảm bảo thứ tự, chỉ trạng thái tài khoản hiện tại. GET từng ID vẫn hoạt động.
+- Danh sách Admin movies, seasons, episodes, genres, countries, people, banners nhận thêm q (tối đa 100), ids (tối đa 50 ID ngăn cách bằng dấu phẩy), filter (deleted/active, disabled cho banner, MOVIE/TV_SERIES/DRAFT/PUBLISHED cho phim, mùa, tập). Trang gồm total và totalPages sau lọc. Episode bổ sung previousId theo thứ tự trong mùa, kể cả ngoài trang. Kho media hỗ trợ q theo ID và kind trừ AVATAR. Tất cả giữ phân quyền Admin.
+- Web /browse?feed=trending dùng GET /movies/trending như Top 10. Chuyển sort xóa feed. Popular vẫn đếm toàn kỳ. Sắp hòa điểm theo publishedAt và id giảm dần.
+
 ## Web Guest/User
 
-Các đường dẫn web cùng origin đi qua Vite. /, /movies, /series, /search, /browse và /movie/:slug dùng catalog công khai. /register, /login, /forgot-password, /resend-verification, /verify-email và /reset-password dùng auth. /watch/:episodeId, /profile, /history, /my-list và /notifications yêu cầu phiên. /terms và /privacy đọc /settings/public. /health trên web kiểm tra GET /api/v1/health. Đường dẫn khác có màn hình 404.
+Các đường dẫn web cùng origin đi qua Vite. /, /movies, /series, /search, /browse và /movie/:slug dùng catalog công khai. /register, /login, /forgot-password, /resend-verification, /verify-email và /reset-password dùng auth. /watch/:episodeId chấp nhận vé demo Guest riêng hoặc phiên hợp lệ. /profile, /history, /my-list và /notifications yêu cầu phiên. /terms và /privacy đọc /settings/public. /health trên web kiểm tra GET /api/v1/health. Đường dẫn khác có màn hình 404.
 
 Ví dụ /browse?genre=demo-genre-2&sort=rating&page=1 lấy trang 18 phim từ /movies. /search dùng gợi ý sau 300 ms và gửi truy vấn đầy đủ khi xác nhận. /movies và /series cố định kind. Đăng nhập nhận next là đường dẫn nội bộ. Web gửi Bearer khi gọi API cá nhân, dùng cookie cùng origin cho refresh và phát media. GET avatar tải qua Bearer rồi tạo URL blob tạm. 401 trên request cá nhân được thử lại tối đa một lần sau refresh, ngoại trừ sai mật khẩu hiện tại. 403 hiện thông báo. 409 khi lưu lịch sử dừng hàng đợi của tập và yêu cầu tải lại.
 

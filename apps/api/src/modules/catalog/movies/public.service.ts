@@ -1,3 +1,4 @@
+import { demoEpisodes } from '../../media/demo.js'
 import { BadRequestException, Injectable } from '@nestjs/common'
 import type { Prisma } from '../../../generated/prisma/client.js'
 import { CatalogStore, pageOf, required, visible } from '../store.js'
@@ -53,11 +54,12 @@ export class PublicMovies {
       const movies = await tx.movie.findMany({
         where: { ...visible, id: { in: rows.map(r => r.id) } }, select: card,
       })
+      const demos = new Set((await demoEpisodes(tx, movies.map(m => m.id))).map(e => e.season.movieId))
       const lookup = new Map(movies.map(movie => [movie.id, movie]))
       const items = rows.map(row => {
         const movie = serialize(required(lookup.get(row.id) ?? null))
         return {
-          ...movie, views: Number(row.views), ratingCount: Number(row.votes),
+          ...movie, demoPlayable: demos.has(movie.id), views: Number(row.views), ratingCount: Number(row.votes),
           ratingAverage: row.average === null ? null : Number(row.average),
         }
       })
@@ -81,9 +83,11 @@ export class PublicMovies {
       }))
       const { trailer, imdbScore, imdbId, credits, seasons, synopsis, ...base } = row
       const ratings = await tx.rating.aggregate({ where: { movieId: row.id, deletedAt: null }, _avg: { score: true }, _count: true })
-      const episodes = seasons.map(season => ({ ...season, episodes: season.episodes.map(episodeInfo) }))
+      const demos = new Set((await demoEpisodes(tx, [row.id])).map(e => e.id))
+      const episodes = seasons.map(season => ({ ...season, episodes: season.episodes.map(e =>
+        ({ ...episodeInfo(e), demoPlayable: demos.has(e.id) })) }))
       return {
-        ...serialize(base), synopsis, trailerId: publicId(trailer, 'TRAILER'),
+        ...serialize(base), demoPlayable: demos.size > 0, synopsis, trailerId: publicId(trailer, 'TRAILER'),
         imdbId, imdbScore: imdbId && imdbScore !== null ? Number(imdbScore) : null,
         ratingCount: ratings._count, ratingAverage: ratings._avg.score,
         credits: credits.map(({ person, ...credit }) => ({

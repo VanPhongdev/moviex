@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { Current, type Principal } from '../../auth/policy.js'
 import { release } from '../../activity/events.js'
 import { Admin, Catalog, Paginated, Updated } from '../http.js'
-import { SeasonInput, EditSeason, EpisodeOrder, Page } from '../catalog.dto.js'
+import { AdminPage, SeasonInput, EditSeason, EpisodeOrder, Page } from '../catalog.dto.js'
 import { CatalogStore, checkPatch, pageOf, paging, required, visible, type Tx } from '../store.js'
 
 async function create(tx: Tx, input: SeasonInput) {
@@ -87,11 +87,19 @@ class AdminSeasonController {
   }
 
   @Get() @Paginated('Bao gồm bản ghi xóa mềm')
-  async list(@Query() query: Page) {
+  async list(@Query() query: AdminPage) {
+    const { q, filter, ids } = query
+    const where: import('../../../generated/prisma/client.js').Prisma.SeasonWhereInput = {
+      id: ids ? { in: ids.split(',') } : undefined,
+      deletedAt: filter === 'deleted' ? { not: null } : filter ? null : undefined,
+      kind: filter === 'MOVIE' || filter === 'TV_SERIES' ? filter : undefined,
+      publishState: filter === 'DRAFT' || filter === 'PUBLISHED' ? filter : undefined,
+      OR: q ? [{ id: { contains: q } }, { title: { contains: q } }, { movieId: { contains: q } }] : undefined,
+    }
     const db = this.store.db
     const [items, total] = await db.$transaction([
-      db.season.findMany({ ...paging(query), orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] }),
-      db.season.count(),
+      db.season.findMany({ where, ...paging(query), orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] }),
+      db.season.count({ where }),
     ])
     return pageOf(items, total, query)
   }

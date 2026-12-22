@@ -1,9 +1,11 @@
+import { demoEpisodes } from '../../media/demo.js'
+import { Prisma } from '../../../generated/prisma/client.js'
 import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Query } from '@nestjs/common'
 import { Current, type Principal } from '../../auth/policy.js'
 import { release } from '../../activity/events.js'
 import { Admin, Catalog, Paginated, Updated } from '../http.js'
 import { ConflictException } from '@nestjs/common'
-import { EpisodeInput, EditEpisode, Page } from '../catalog.dto.js'
+import { AdminPage, EpisodeInput, EditEpisode, Page } from '../catalog.dto.js'
 import { CatalogStore, checkPatch, date, pageOf, paging, required, visible, type Tx } from '../store.js'
 import { checkAsset } from '../media.js'
 import { episodeInfo, episodeSelect } from '../movies/public.service.js'
@@ -58,14 +60,16 @@ class EpisodeController {
   @Get(':id/episodes') @Paginated('Danh sách công khai theo số thứ tự')
   list(@Param('id') id: string, @Query() query: Page) {
     return this.store.db.$transaction(async tx => {
-      required(await tx.season.findFirst({
-        where: { id, ...visible, movie: visible }, select: { id: true },
+      const parent = required(await tx.season.findFirst({
+        where: { id, ...visible, movie: visible }, select: { movieId: true },
       }))
       const where = { seasonId: id, ...visible, kind: 'TV_SERIES' as const }
       const items = await tx.episode.findMany({
         ...paging(query), where, select: episodeSelect, orderBy: { number: 'asc' },
       })
-      return pageOf(items.map(episodeInfo), await tx.episode.count({ where }), query)
+      const permitted = new Set((await demoEpisodes(tx, [parent.movieId])).map(e => e.id))
+      const rows = items.map(e => ({ ...episodeInfo(e), demoPlayable: permitted.has(e.id) }))
+      return pageOf(rows, await tx.episode.count({ where }), query)
     }, { isolationLevel: 'RepeatableRead' })
   }
 }
@@ -76,13 +80,25 @@ class AdminEpisodeController {
   constructor(private readonly store: CatalogStore) {}
 
   @Get() @Paginated('Bao gồm bản ghi xóa mềm')
-  async list(@Query() query: Page) {
+  async list(@Query() query: AdminPage) {
+    const { q, filter, ids } = query
+    const where: import('../../../generated/prisma/client.js').Prisma.EpisodeWhereInput = {
+      id: ids ? { in: ids.split(',') } : undefined,
+      deletedAt: filter === 'deleted' ? { not: null } : filter ? null : undefined,
+      kind: filter === 'MOVIE' || filter === 'TV_SERIES' ? filter : undefined,
+      publishState: filter === 'DRAFT' || filter === 'PUBLISHED' ? filter : undefined,
+      OR: q ? [{ id: { contains: q } }, { title: { contains: q } }, { seasonId: { contains: q } }] : undefined,
+    }
     const db = this.store.db
     const [items, total] = await db.$transaction([
-      db.episode.findMany({ ...paging(query), orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] }),
-      db.episode.count(),
+      db.episode.findMany({ where, ...paging(query), orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] }),
+      db.episode.count({ where }),
     ])
-    return pageOf(items, total, query)
+    const previous = items.length ? await db.$queryRaw<{ id: string, previousId: string | null }[]>`SELECT e.id, (SELECT p.id FROM Episode p WHERE p.seasonId=e.seasonId AND p.deletedAt IS NULL
+        AND p.number < e.number ORDER BY p.number DESC LIMIT 1) AS previousId
+        FROM Episode e WHERE e.id IN (${Prisma.join(items.map(item => item.id))})` : []
+    const lookup = new Map(previous.map(item => [item.id, item.previousId]))
+    return pageOf(items.map(item => ({ ...item, previousId: lookup.get(item.id) })), total, query)
   }
 
   @Get(':id')

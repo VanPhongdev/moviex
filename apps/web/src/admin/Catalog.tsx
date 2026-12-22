@@ -11,7 +11,7 @@ import {
   date,
   instant,
   local,
-  useAll,
+  usePage,
   useDirty,
   useWrite,
 } from './common'
@@ -29,6 +29,7 @@ type Item = {
   deletedAt: string
   updatedAt: string
   movieId: string
+  previousId?: string
   seasonId: string
   enabled: boolean
   activeFrom: string
@@ -96,7 +97,7 @@ function Related({
     />
   )
 }
-function MovieFields({ r, changed }: { r: Partial<Item>; changed: () => void }) {
+function MovieFields({ r }: { r: Partial<Item> }) {
   const [credits, set] = useState(() => r.credits?.map((c) => ({ ...c, key: crypto.randomUUID() })) ?? [])
   return (
     <>
@@ -187,7 +188,6 @@ function MovieFields({ r, changed }: { r: Partial<Item>; changed: () => void }) 
             <Button
               type="button"
               onClick={() => {
-                changed()
                 set(credits.filter((v) => v.key !== c.key))
               }}
             >
@@ -199,7 +199,6 @@ function MovieFields({ r, changed }: { r: Partial<Item>; changed: () => void }) 
           type="button"
           disabled={credits.length >= 150}
           onClick={() => {
-            changed()
             set([...credits, { key: crypto.randomUUID(), personId: '', characterName: '', role: 'ACTOR' }])
           }}
         >
@@ -280,14 +279,14 @@ function Editor({ resource, r, back }: { resource: string; r: Partial<Item>; bac
     }
     warn('')
     w.run('Lưu thay đổi', path + (r.id ? '/' + r.id : ''), r.id ? 'PATCH' : 'POST', data, () => {
-      dirty.set(false)
+      dirty.saved()
       back()
     })
   }
   const form = (
     <form
       className="stack"
-      onChange={() => dirty.set(true)}
+      ref={dirty.ref}
       onSubmit={(e) => {
         e.preventDefault()
         submit(e.currentTarget)
@@ -356,7 +355,7 @@ function Editor({ resource, r, back }: { resource: string; r: Partial<Item>; bac
             )}
           </>
         )}
-        {movie && <MovieFields r={r} changed={() => dirty.set(true)} />}
+        {movie && <MovieFields r={r} />}
         {episode && (
           <>
             <label>
@@ -485,7 +484,6 @@ export function MovieEditor() {
   )
 }
 export function Catalog({ resource, label }: { resource: string; label: string }) {
-  const query = useAll<Item>(resource)
   const [edit, set] = useState<Partial<Item>>()
   const [q, find] = useState(''),
     [filter, choose] = useState(''),
@@ -496,6 +494,7 @@ export function Catalog({ resource, label }: { resource: string; label: string }
   const movie = resource === 'movies',
     episode = resource === 'episodes',
     season = resource === 'seasons'
+  const query = usePage<Item>(resource + (filter ? '?filter=' + filter : ''), q, page, 12)
   function open(r: Partial<Item>) {
     if (movie) navigate(path + '/' + (r.id || 'new'))
     else set(r)
@@ -525,7 +524,10 @@ export function Catalog({ resource, label }: { resource: string; label: string }
             }}
           >
             <option value="">Tất cả</option>
-            <Options values={[...new Set(query.data?.flatMap((r) => [status(r), r.kind].filter(Boolean)))]} />
+            <option value="deleted">Đã xóa</option>
+            {movie || episode || season ? <Options values={['PUBLISHED','DRAFT','MOVIE','TV_SERIES']} /> :
+              <option value="active">Hoạt động</option>}
+            {resource === 'banners' && <option value="disabled">Tắt</option>}
           </select>
         </label>
         <Button className="primary ml-auto" onClick={() => open({})}>
@@ -535,28 +537,15 @@ export function Catalog({ resource, label }: { resource: string; label: string }
       {edit && <Editor resource={resource} r={edit} back={() => set(undefined)} />}
       {w.feedback}
       <Result query={query}>
-        {(rows) => {
-          const matches = rows.filter(
-            (r) =>
-              (!filter || [status(r), r.kind].includes(filter)) &&
-              [r.id, name(r), r.originalTitle, r.slug, r.movieId, r.seasonId]
-                .join(' ')
-                .toLowerCase()
-                .includes(q.trim().toLowerCase()),
-          )
+        {(data) => {
           return (
             <>
               <Table
                 heads={['Nội dung', 'Thông tin', 'Trạng thái', 'Cập nhật', 'Thao tác']}
-                rows={matches.slice((page - 1) * 12, page * 12).map((r) => {
+                rows={data.items.map((r) => {
                   const url = path + '/' + r.id,
                     published = r.publishState === 'PUBLISHED'
-                  const prev =
-                    episode && r.number > 0
-                      ? rows
-                          .filter((v) => active(v) && v.seasonId === r.seasonId && v.number < r.number)
-                          .sort((a, b) => b.number - a.number)[0]
-                      : null
+                  const prev = episode && r.number > 0 ? r.previousId : null
                   return [
                     <>
                       <strong>{name(r)}</strong>
@@ -600,10 +589,10 @@ export function Catalog({ resource, label }: { resource: string; label: string }
                             disabled={w.busy}
                             onClick={() =>
                               w.run(
-                                'Đổi chỗ với ' + prev.title,
+                                'Đổi chỗ với tập trước',
                                 '/admin/seasons/' + r.seasonId + '/episodes/order',
                                 'PUT',
-                                { episodeIds: [r.id, prev.id] },
+                                { episodeIds: [r.id, prev] },
                               )
                             }
                           >
@@ -633,8 +622,8 @@ export function Catalog({ resource, label }: { resource: string; label: string }
                   ]
                 })}
               />
-              <small>{matches.length} kết quả</small>
-              <Pager page={page} go={go} totalPages={Math.ceil(matches.length / 12)} />
+              <small>{data.total} kết quả</small>
+              <Pager page={page} go={go} totalPages={data.totalPages} />
             </>
           )
         }}

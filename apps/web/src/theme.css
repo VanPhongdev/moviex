@@ -226,7 +226,7 @@ nav .active:after {
   display: none;
 }
 .scene {
-  background: #0d0c0f url('./assets/moviex-banner.png') 68% center/cover no-repeat;
+  background: #0d0c0f url('./assets/banner-1672.webp') 68% center/cover no-repeat;
 }
 .hero {
   height: clamp(570px, 74svh, 870px);
@@ -409,9 +409,11 @@ nav .active:after {
   position: relative;
   transition: transform 0.35s;
 }
-.illustration {
-  background-image: url('./assets/posters.png');
-  background-size: 500% 200%;
+.illustration img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 .poster small,
 .quality {

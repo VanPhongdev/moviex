@@ -2,7 +2,7 @@ import { applyDecorators, UseGuards } from '@nestjs/common'
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler'
 import { ApiBearerAuth, ApiProperty, ApiPropertyOptional, ApiResponse, ApiTags } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
-import { IsEnum, IsIn, IsInt, IsString, Length, Matches, Max, Min, ValidateIf } from 'class-validator'
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsIn, IsInt, IsString, Length, Matches, Max, Min, ValidateIf } from 'class-validator'
 import { Kind, ReportType } from '../../generated/prisma/client.js'
 import { HttpErrorDto } from '../auth/auth.dto.js'
 import { Roles } from '../auth/policy.js'
@@ -36,6 +36,18 @@ export class RatingDto {
   @ApiProperty({ type: Number, nullable: true }) score!: number | null
   @ApiProperty() ratingCount!: number
   @ApiProperty({ type: Number, nullable: true }) ratingAverage!: number | null
+}
+export class BookmarkBatch {
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 50 })
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @Matches(/^[A-Za-z0-9_-]{1,36}$/, { each: true })
+  movieIds!: string[]
+}
+export class BookmarkState {
+  @ApiProperty() movieId!: string
+  @ApiProperty() saved!: boolean
+}
+export class BookmarkStates {
+  @ApiProperty({ type: [BookmarkState] }) items!: BookmarkState[]
 }
 export class BookmarkDto {
   @ApiProperty() bookmarked!: boolean

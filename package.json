@@ -42,6 +42,8 @@
     "@types/node": "22.20.8"
   },
   "overrides": {
+    "mysql2": "3.27.0",
+    "jsdom": "27.4.0",
     "effect": "^3.22.1",
     "glob": "^14.0.6",
     "minimatch": "^11.0.8"

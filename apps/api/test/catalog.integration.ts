@@ -289,6 +289,18 @@ test('stable pagination and ranks use real events and active ratings', async () 
   assert.equal(rated.items[0].id, b.id)
   assert.equal(rated.items[1].ratingAverage, 2)
   assert.equal(rated.items[1].ratingCount, 1)
+  for (let i = 3; i <= 12; i++) await createRank(i)
+  await create('movies', input(q + 'draft')).expect(201)
+  const top = (await read('movies/trending').query({ q, limit: 10 }).expect(200)).body
+  const browse = (await read('movies/trending').query({ q, limit: 18 }).expect(200)).body
+  const adminPage = (await inspect('movies').query({ q, limit: 3, page: 2 }).expect(200)).body
+  assert.equal(adminPage.items.length, 3)
+  assert.equal(adminPage.total, 13)
+  const hydrate = (await inspect('movies').query({ ids: [a.id, b.id].join(',') }).expect(200)).body
+  assert.equal(hydrate.total, 2)
+  assert.equal(browse.total, 12)
+  assert.equal(top.items.length, 10)
+  assert.deepEqual(top.items, browse.items.slice(0, 10))
 })
 
 test('unreferenced dictionaries support update, delete, and restore', async () => {

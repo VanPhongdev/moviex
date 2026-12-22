@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Param, Put, Query } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Param, Post, HttpCode, Put, Query } from '@nestjs/common'
 import { ApiOkResponse, ApiOperation, ApiResponse } from '@nestjs/swagger'
 import { Prisma } from '../../generated/prisma/client.js'
 import { Current, type Principal } from '../auth/policy.js'
@@ -8,7 +8,7 @@ import { readySource } from '../catalog/media.js'
 import { PublicMovies } from '../catalog/movies/public.service.js'
 import { pageOf, required, visible, type Tx } from '../catalog/store.js'
 import { ActivityStore, published } from './activity.store.js'
-import { BookmarkDto, HistoryQuery, limit, member, Progress, ResumeDto } from './activity.dto.js'
+import { BookmarkBatch, BookmarkStates, BookmarkDto, HistoryQuery, limit, member, Progress, ResumeDto } from './activity.dto.js'
 
 const playable = { ...visible, season: { ...visible, movie: visible }, sources: { some: { ...readySource, type: 'MP4' as const } } }
 const sql = Prisma.sql
@@ -53,6 +53,17 @@ export class LibraryController {
   @Get('recommendations') @Paginated('Ưu tiên thể loại đã tương tác, hòa điểm xếp theo trending')
   suggestions(@Current() user: Principal, @Query() query: Page) {
     return this.movies.list(query, 'trending', undefined, { userId: user.id, section: 'recommendations' })
+  }
+
+  @Post('bookmarks/status') @HttpCode(200) @ApiOkResponse({ type: BookmarkStates })
+  batch(@Current() user: Principal, @Body() input: BookmarkBatch) {
+    return this.store.read(async tx => {
+      const rows = await tx.movie.findMany({
+        where: { ...visible, id: { in: [...new Set(input.movieIds)] } },
+        select: { id: true, bookmarks: { where: { userId: user.id }, select: { movieId: true } } },
+      })
+      return { items: rows.map(row => ({ movieId: row.id, saved: row.bookmarks.length > 0 })) }
+    })
   }
 
   @Get('bookmarks/:movieId') @ApiOkResponse({ type: BookmarkDto })

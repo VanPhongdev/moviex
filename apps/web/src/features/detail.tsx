@@ -259,6 +259,7 @@ const labels: Record<string, string> = {
   UPCOMING: 'Sắp chiếu',
 }
 export function Movie() {
+  const guest = !useSession(s => s.user)
   const { slug = '' } = useParams()
   const query = useData<Detail>('/movies/' + encodeURIComponent(slug))
   const [trailer, show] = useState(false)
@@ -319,7 +320,7 @@ export function Movie() {
                     <b>Mùa {s.number}</b>
                     {s.episodes.map((e) =>
                       e.playable ? (
-                        <Link key={e.id} className="btn" to={watch(e.id)}>
+                        <Link key={e.id} className="btn" to={guest && !e.demoPlayable ? '/login?next=' + encodeURIComponent(watch(e.id)) : watch(e.id)}>
                           Tập {e.number} · {e.title}
                         </Link>
                       ) : (

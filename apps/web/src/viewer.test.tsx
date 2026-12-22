@@ -58,9 +58,9 @@ test('bookmark rollback and cache isolation', async () => {
   const send = client()
   await login({})
   send
-    .mockResolvedValueOnce(Response.json({ bookmarked: false }))
+    .mockResolvedValueOnce(Response.json({ items: [{ movieId: 'film', saved: false }] }))
     .mockResolvedValueOnce(new Response(null, { status: 403 }))
-    .mockResolvedValueOnce(Response.json({ bookmarked: false }))
+    .mockResolvedValueOnce(Response.json({ items: [{ movieId: 'film', saved: false }] }))
   const view = setup(<Bookmark id="film" />)
   const button = screen.getByRole('button')
   await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false))
