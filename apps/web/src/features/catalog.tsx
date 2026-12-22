@@ -306,40 +306,46 @@ export function Home() {
         </Result>
       )}
       <div className="wrap home">
-        {user && (!recent.isPending || recent.isPaused) && (
-          <Result query={recent}>
-            {(data) =>
-              data.items.length > 0 && (
-                <Carousel title="Tiếp tục xem" more="/history">
-                  {data.items.map((row) => (
-                    <RecentCard key={row.episodeId} item={row} />
-                  ))}
-                </Carousel>
-              )
-            }
-          </Result>
-        )}
-        <Shelf title="Top 10 thịnh hành" path="/movies/trending" more="/browse?feed=trending" top />
-        <Shelf title="Mới cập nhật" path="/movies/latest" more="/browse?sort=latest" />
-        {user && !!recent.data?.items.length && (
-          <Shelf defer title="Gợi ý cho bạn" path={me + '/recommendations'} />
-        )}
-        <Shelf defer title="Phim lẻ" path="/movies?kind=MOVIE" more="/movies" />
-        <Shelf defer title="Phim bộ" path="/movies?kind=TV_SERIES" more="/series" />
-        {user && <Shelf defer title="Danh sách của tôi" path={me + '/bookmarks'} more="/my-list" />}
-        {genres.data?.items.slice(0, 12).map((g) => (
-          <Shelf
-            defer
-            key={g.id}
-            title={g.name}
-            path={'/movies?genre=' + g.slug}
-            more={'/browse?genre=' + g.slug}
-          />
-        ))}
-        {!featured.data?.total && featured.isSuccess && (
-          <Link to="/browse" className="btn">
-            Khám phá kho phim
-          </Link>
+        {user && recent.isPending && !recent.isPaused ? (
+          <div className="rail railPlaceholder" aria-label="Đang tải danh sách" />
+        ) : (
+          <>
+            {user && (
+              <Result query={recent}>
+                {(data) =>
+                  data.items.length > 0 && (
+                    <Carousel title="Tiếp tục xem" more="/history">
+                      {data.items.map((row) => (
+                        <RecentCard key={row.episodeId} item={row} />
+                      ))}
+                    </Carousel>
+                  )
+                }
+              </Result>
+            )}
+            <Shelf title="Top 10 thịnh hành" path="/movies/trending" more="/browse?feed=trending" top />
+            <Shelf title="Mới cập nhật" path="/movies/latest" more="/browse?sort=latest" />
+            {user && !!recent.data?.items.length && (
+              <Shelf defer title="Gợi ý cho bạn" path={me + '/recommendations'} />
+            )}
+            <Shelf defer title="Phim lẻ" path="/movies?kind=MOVIE" more="/movies" />
+            <Shelf defer title="Phim bộ" path="/movies?kind=TV_SERIES" more="/series" />
+            {user && <Shelf defer title="Danh sách của tôi" path={me + '/bookmarks'} more="/my-list" />}
+            {genres.data?.items.slice(0, 12).map((g) => (
+              <Shelf
+                defer
+                key={g.id}
+                title={g.name}
+                path={'/movies?genre=' + g.slug}
+                more={'/browse?genre=' + g.slug}
+              />
+            ))}
+            {!featured.data?.total && featured.isSuccess && (
+              <Link to="/browse" className="btn">
+                Khám phá kho phim
+              </Link>
+            )}
+          </>
         )}
       </div>
     </>

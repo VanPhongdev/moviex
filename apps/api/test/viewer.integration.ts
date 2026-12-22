@@ -381,6 +381,24 @@ test('real viewer journey through Vite proxy, Nest, MySQL and FFmpeg', async () 
     await page.locator('.bottom a[href="/profile"]').click()
     await text(email).waitFor()
     await fit()
+    // Hold the real response until we have inspected the first shelf slot.
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    const recentPath = '**/api/v1/users/me/continue-watching'
+    await page.route(recentPath, async (route) => {
+      await pending
+      await route.continue()
+    })
+    try {
+      await page.goto('/')
+      await page.locator('.home > .railPlaceholder:first-child').waitFor()
+      assert.equal(await page.locator('.home section.rail').count(), 0)
+    } finally {
+      release()
+    }
+    await page.locator('.home > .rail:first-child .recent').first().waitFor()
+    await page.locator('.home .rail[data-shelf="/movies/trending"]').waitFor()
+    await page.unroute(recentPath)
     await page.goto('/history')
     await text(title).waitFor()
     await fit()
