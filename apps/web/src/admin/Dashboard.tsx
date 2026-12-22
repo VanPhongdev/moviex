@@ -54,6 +54,16 @@ function Plot({
   return (
     <section className="box">
       <h2>{title}</h2>
+      <details>
+        <summary>Xem số liệu</summary>
+        <div className="gridScroll" role="region" tabIndex={0} aria-label={title}>
+          <table>
+            <caption>{title}</caption>
+            <thead><tr><th scope="col">Thời gian</th><th scope="col">Số lượng</th></tr></thead>
+            <tbody>{data.map(d => <tr key={d.name}><th scope="row">{d.name}</th><td className="number">{d.count}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </details>
       {data.some((d) => d.count) ? (
         <ResponsiveContainer width="100%" height={215}>
           <BarChart data={data}>

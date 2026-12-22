@@ -65,6 +65,7 @@ export function useDirty() {
     if (node) baseline.current = snapshot(node)
   }, [])
   const changed = useCallback(() => !!form.current && snapshot(form.current) !== baseline.current, [])
+  const [pending, mark] = useState(false)
   const blocker = useBlocker(changed)
   useEffect(() => {
     if (blocker.state === 'blocked') {
@@ -83,9 +84,10 @@ export function useDirty() {
   }, [changed])
   function saved() {
     if (form.current) baseline.current = snapshot(form.current)
+    mark(false)
   }
   return {
-    ref, saved,
+    ref, saved, pending, refresh: () => mark(changed()),
     close: (fn: () => void) => {
       if (!changed() || discard()) {
         saved()
@@ -112,12 +114,13 @@ export function usePage<T>(resource: string, search: string, page: number, limit
 
 export function Table({ heads, rows }: { heads: string[]; rows: ReactNode[][] }) {
   return rows.length ? (
-    <div className="gridScroll" tabIndex={0} aria-label={heads.join(', ')}>
+    <div className="gridScroll" role="region" tabIndex={0} aria-label={heads.join(', ')}>
       <table>
+        <caption className="sr-only">{heads.join(', ')}</caption>
         <thead>
           <tr>
             {heads.map((h) => (
-              <th key={h}>{h}</th>
+              <th scope="col" key={h}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -125,7 +128,7 @@ export function Table({ heads, rows }: { heads: string[]; rows: ReactNode[][] })
           {rows.map((r, i) => (
             <tr key={i}>
               {r.map((col, j) => (
-                <td key={j}>{col ?? '—'}</td>
+                <td className={typeof col === 'number' ? 'number' : undefined} key={j}>{col ?? '—'}</td>
               ))}
             </tr>
           ))}
@@ -157,8 +160,21 @@ export function Pages<T>({
     </>
   )
 }
+const labels: Record<string, string> = {
+  SPAM: 'Thư rác', ABUSE: 'Lạm dụng', MANIPULATION: 'Thao túng',
+  MOVIE: 'Phim lẻ', TV_SERIES: 'Phim bộ', PUBLISHED: 'Đã xuất bản', DRAFT: 'Bản nháp',
+  UPCOMING: 'Sắp chiếu', ONGOING: 'Đang chiếu', COMPLETED: 'Hoàn thành',
+  ACTOR: 'Diễn viên', DIRECTOR: 'Đạo diễn', PRODUCER: 'Nhà sản xuất', WRITER: 'Biên kịch', CREW: 'Ê-kíp',
+  ADMIN: 'Quản trị viên', USER: 'Người dùng', ACTIVE: 'Hoạt động', LOCKED: 'Đã khóa', DEACTIVATED: 'Đã vô hiệu hóa',
+  PENDING: 'Đang chờ', PROCESSING: 'Đang xử lý', RESOLVED: 'Đã giải quyết', REJECTED: 'Từ chối',
+  SENT: 'Đã gửi', DELIVERED: 'Đã nhận', SCHEDULED: 'Đã lên lịch', FAILED: 'Thất bại', CANCELLED: 'Đã hủy',
+  ALL: 'Tất cả', SELECTED: 'Đã chọn', VIDEO: 'Video', SUBTITLE: 'Phụ đề', METADATA: 'Thông tin phim',
+  VIOLATION: 'Vi phạm', SUCCESS: 'Thành công', FAILURE: 'Thất bại',
+}
+export const display = (value: string) => Object.hasOwn(labels, value) ? labels[value] : value
+
 export function Options({ values }: { values: string[] }) {
-  return values.map((v) => <option key={v}>{v}</option>)
+  return values.map((v) => <option key={v} value={v}>{display(v)}</option>)
 }
 export function Choices<T extends { id: string }>({
   resource,

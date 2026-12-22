@@ -53,6 +53,7 @@ export class BookmarkDto {
   @ApiProperty() bookmarked!: boolean
 }
 export class HistoryQuery extends Search {
+  @ApiPropertyOptional() @optional() @Matches(/^[a-zA-Z0-9_-]{1,36}$/) movieId?: string
   @ApiPropertyOptional({ enum: Kind }) @optional() @IsEnum(Kind) kind?: Kind
   @ApiPropertyOptional({ enum: ['completed', 'unfinished'] }) @optional()
   @IsIn(['completed', 'unfinished']) status?: string

@@ -6,6 +6,7 @@ import {
   Button,
   Choices,
   Options,
+  display,
   Pages,
   Result,
   Table,
@@ -103,7 +104,7 @@ function Deliveries({ id }: { id: string }) {
           {(rows) => (
             <Table
               heads={['Người dùng', 'Trạng thái', 'Đã nhận']}
-              rows={rows.map((r) => [r.userId, r.state, date(r.deliveredAt)])}
+              rows={rows.map((r) => [r.userId, display(r.state), date(r.deliveredAt)])}
             />
           )}
         </Pages>
@@ -189,17 +190,17 @@ function users(r: Row, w: Write, path: string) {
       <p>Xác minh {date(r.verifiedAt)}</p>
       <p>Khóa {date(r.lockedAt)}</p>
     </details>,
-    r.role,
-    r.state,
+    display(r.role),
+    display(r.state),
     <div className="row">
       {r.state === 'ACTIVE' ? state('LOCKED', 'Khóa') : state('ACTIVE', 'Kích hoạt')}
       {r.state !== 'DEACTIVATED' && state('DEACTIVATED', 'Vô hiệu hóa')}
       {r.state === 'ACTIVE' && r.verifiedAt && (
         <Button
           disabled={w.busy}
-          onClick={() => w.run('Đổi ' + r.email + ' sang ' + role, path + '/role', 'PATCH', { role })}
+          onClick={() => w.run('Đổi ' + r.email + ' sang ' + display(role), path + '/role', 'PATCH', { role })}
         >
-          Đổi sang {role}
+          Đổi sang {display(role)}
         </Button>
       )}
       <Button disabled={w.busy} onClick={() => w.run('Thu hồi mọi phiên của ' + r.email, path + '/revoke')}>
@@ -278,11 +279,11 @@ export function Management({ resource }: { resource: string }) {
         <>
           {r.description}
           <small>
-            {r.type} · {r.reporterId}
+            {display(r.type)} · {r.reporterId}
           </small>
         </>,
         r.commentId || r.movieId,
-        r.state,
+        display(r.state),
         <>
           {r.assigneeId || 'Chưa phân công'}
           <p>{r.adminNote}</p>
@@ -329,8 +330,8 @@ export function Management({ resource }: { resource: string }) {
           <summary>{r.title}</summary>
           {r.body}
         </details>,
-        r.audience,
-        r.state,
+        display(r.audience),
+        display(r.state),
         <>
           {date(r.scheduledAt)}
           <small>{date(r.sentAt)}</small>
@@ -343,7 +344,7 @@ export function Management({ resource }: { resource: string }) {
                 key={r.id}
                 onSubmit={(e) => {
                   e.preventDefault()
-                  w.run('Lên lịch gửi cho ' + r.audience, url + '/schedule', 'POST', {
+                  w.run('Lên lịch gửi cho ' + display(r.audience), url + '/schedule', 'POST', {
                     scheduledAt: instant(String(new FormData(e.currentTarget).get('time'))),
                   })
                 }}
@@ -360,7 +361,7 @@ export function Management({ resource }: { resource: string }) {
             <Button
               disabled={w.busy}
               onClick={() =>
-                w.run('Gửi ngay cho ' + r.audience, url + (r.state === 'FAILED' ? '/retry' : '/send'))
+                w.run('Gửi ngay cho ' + display(r.audience), url + (r.state === 'FAILED' ? '/retry' : '/send'))
               }
             >
               {r.state === 'FAILED' ? 'Thử lại' : 'Gửi ngay'}
@@ -379,7 +380,7 @@ export function Management({ resource }: { resource: string }) {
       r.actorId || 'Hệ thống',
       r.action,
       r.targetType + ' · ' + r.targetId,
-      r.result,
+      display(r.result),
       <details>
         <summary>Xem</summary>
         <pre>{JSON.stringify({ before: r.before, after: r.after }, null, 2)}</pre>
@@ -479,6 +480,7 @@ export function SettingsForm() {
         <form
           className="stack box"
           ref={dirty.ref}
+          onChange={dirty.refresh}
           onSubmit={(e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
@@ -505,6 +507,7 @@ export function SettingsForm() {
             )
           }}
         >
+          {dirty.pending && <span role="status">Chưa lưu</span>}
           <div className="duo">
             <label>
               Tên website

@@ -50,7 +50,7 @@ export function Auth() {
     setError,
   } = useForm({ resolver: zodResolver(schema) })
   return (
-    <main className="scene auth">
+    <div className="scene auth">
       <section className="panel stack">
         <h1>{titles[pathname]}</h1>
         {done ? (
@@ -125,7 +125,7 @@ export function Auth() {
             ))}
         </div>
       </section>
-    </main>
+    </div>
   )
 }
 type Session = { id: string; current: boolean; createdAt: string; expiresAt: string }
@@ -221,7 +221,7 @@ export function Account() {
   const prefs = { releases: 'Phim và tập mới', replies: 'Phản hồi bình luận', broadcasts: 'Thông báo MovieX' }
   const exit = (all: boolean) => logout(all).catch((e) => toast(message(e)))
   return (
-    <main className="page wrap narrow stack">
+    <div className="page wrap narrow stack">
       <h1>Hồ sơ</h1>
       <Result query={profile}>
         {(p) => (
@@ -291,7 +291,7 @@ export function Account() {
         </Result>
         <Button onClick={() => exit(true)}>Đăng xuất tất cả</Button>
       </section>
-    </main>
+    </div>
   )
 }
 type Notice = {
@@ -308,7 +308,7 @@ export function Notifications() {
   const list = useData<Page<Notice>>(path + '?page=' + page, true)
   const update = (suffix: string, method: string) => change(path + suffix, method, undefined, path)
   return (
-    <main className="wrap page narrow stack">
+    <div className="wrap page narrow stack">
       <h1>Thông báo</h1>
       <Result query={list}>
         {(data) => (
@@ -321,7 +321,7 @@ export function Notifications() {
             {data.items.map((n) => (
               <article className="panel stack" key={n.id}>
                 <h2>
-                  {!n.readAt && <span className="accent">● </span>}
+                  {!n.readAt && <span className="accent">● Chưa đọc · </span>}
                   {n.title}
                 </h2>
                 <p className="whitespace-pre-wrap">{n.body}</p>
@@ -337,7 +337,7 @@ export function Notifications() {
           </>
         )}
       </Result>
-    </main>
+    </div>
   )
 }
 export function History() {
@@ -369,7 +369,7 @@ export function History() {
     set(next)
   }
   return (
-    <main className="page wrap">
+    <div className="page wrap">
       <h1>Lịch sử xem</h1>
       <div className="row mb-6">
         <select
@@ -407,7 +407,7 @@ export function History() {
         {(data) => (
           <>
             {data.items.length ? (
-              <div className="cards">
+              <div className="cards historyGrid">
                 {data.items.map((item) => (
                   <div className="stack" key={item.episodeId}>
                     <RecentCard item={item} />
@@ -423,6 +423,6 @@ export function History() {
           </>
         )}
       </Result>
-    </main>
+    </div>
   )
 }

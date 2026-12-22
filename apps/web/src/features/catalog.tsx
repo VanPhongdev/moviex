@@ -1,11 +1,9 @@
-import bannerSmall from '../assets/banner-900.webp'
-import bannerLarge from '../assets/banner-1672.webp'
-import { useEffect, useState } from 'react'
+import { availability } from '../services/presentation'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronLeft, ChevronRight, Info, Pause, Play, Search, Star } from 'lucide-react'
 import {
-  art,
   detail,
   episodes,
   me,
@@ -28,7 +26,7 @@ export function Facts({ film }: { film: Film }) {
       {film.ratingAverage != null && (
         <span className="row text-amber-300">
           <Star size={17} fill="currentColor" />
-          {film.ratingAverage.toFixed(1)}
+          {film.ratingAverage.toFixed(1)} ({film.ratingCount})
         </span>
       )}
       <b>{film.ageRating}</b>
@@ -45,19 +43,25 @@ export function Facts({ film }: { film: Film }) {
     </div>
   )
 }
-export function WatchButton({ film }: { film?: Detail }) {
+export function WatchButton({ film, home = false }: { film?: Detail; home?: boolean }) {
   const guest = !useSession(s => s.user)
+  const recent = useData<Page<Recent>>(
+    home ? me + '/continue-watching' : me + '/history?movieId=' + encodeURIComponent(film?.id ?? '') + '&limit=100',
+    true, home || !!film?.playable,
+  )
+  if (!film) return null
   const playable = episodes(film).filter(e => e.playable)
-  const episode = (guest && playable.find(e => e.demoPlayable)) || playable[0]
-  const target = episode ? watch(episode.id) : ''
-  return episode ? (
+  const resume = recent.data?.items.find(item => item.movieId === film.id)
+  const continued = resume && !resume.completed && resume.percent > 0 && playable.find(e => e.id === resume.episodeId)
+  const episode = continued || (guest && playable.find(e => e.demoPlayable)) || playable[0]
+  if (!episode) return <span className="muted">{availability(film, guest)}</span>
+  const target = watch(episode.id)
+  return (
     <Link className="btn primary" to={guest && !episode.demoPlayable ? '/login?next=' + encodeURIComponent(target) : target}>
       <Play fill="currentColor" />
-      {guest && episode.demoPlayable ? 'Xem demo' : 'Xem ngay'}
+      {continued ? 'Tiếp tục xem' : guest && episode.demoPlayable ? 'Xem demo' : 'Xem ngay'}
     </Link>
-  ) : film ? (
-    <span className="muted">Chưa có nguồn phát</span>
-  ) : null
+  )
 }
 type Slide = Pick<Film, 'id' | 'slug' | 'title'>
 type Banner = { id: string; title: string; description: string | null; assetId: string | null; movie: Slide }
@@ -80,38 +84,32 @@ function Hero({ featured, banners }: { featured: Film[]; banners: Banner[] }) {
     const timer = setInterval(() => set((i) => (i + 1) % films.length), 10000)
     return () => clearInterval(timer)
   }, [paused, focus, reduced, films.length])
-  const backdrop = banner?.assetId ?? current?.backdropId
+  const start = useRef(0)
   return (
     <section
       className="hero"
       aria-label="Phim nổi bật"
+      onTouchStart={e => { start.current = e.touches[0].clientX }}
+      onTouchEnd={e => {
+        const delta = start.current - e.changedTouches[0].clientX
+        if (Math.abs(delta) > 64) set((selected + Math.sign(delta) + films.length) % films.length)
+      }}
       onFocus={() => setFocus(true)}
       onBlur={(e) => setFocus(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))}
     >
-      {backdrop ? (
-        <img fetchPriority="high" className="back" alt="" src={art(backdrop)} />
-      ) : (
-        slide.slug === 'demo-movie-0' ? (
-          <img className="back" fetchPriority="high" src={bannerLarge} width={1672} height={941}
-            srcSet={bannerSmall + ' 900w, ' + bannerLarge + ' 1672w'} sizes="100vw" alt="" style={{ objectPosition: '68% center' }} />
-        ) : (
-          <div className="heroPoster">
-            <Poster film={current ?? slide} />
-          </div>
-        )
-      )}
+      <div className="back"><Poster film={current ?? slide} wide banner={banner?.assetId} priority /></div>
       <motion.div
         className="heroText"
         key={banner?.id ?? slide.id}
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <div className="eyebrow">Phim nổi bật</div>
+        <div className="eyebrow"><i aria-hidden="true">X</i> Phim nổi bật</div>
         <h1>{banner?.title || slide.title}</h1>
         {current && <Facts film={current} />}
-        <p>{banner?.description && !banner.id.startsWith('demo-banner-') ? banner.description : info.data?.synopsis}</p>
+        <p>{banner?.description && banner.description !== 'Ảnh minh họa MovieX' ? banner.description : info.data?.synopsis}</p>
         <div className="row">
-          <WatchButton film={info.data} />
+          <WatchButton film={info.data} home />
           <Link className={current?.playable ? 'btn glass' : 'btn primary'} to={detail(slide.slug)}>
             <Info />
             Chi tiết
@@ -147,7 +145,9 @@ function Hero({ featured, banners }: { featured: Film[]; banners: Banner[] }) {
               aria-pressed={i === selected}
               className="dot"
               onClick={() => set(i)}
-            />
+            >
+              <Poster wide film={featured.find(item => item.id === f.id) ?? f} banner={banners[i]?.assetId} />
+            </button>
           ))}
           <Button className="round" aria-label="Phim sau" onClick={() => set((index + 1) % films.length)}>
             <ChevronRight />
@@ -159,8 +159,8 @@ function Hero({ featured, banners }: { featured: Film[]; banners: Banner[] }) {
 }
 export function RecentCard({ item }: { item: Recent }) {
   return (
-    <Link className="card" to={watch(item.episodeId)}>
-      <Poster film={item} />
+    <Link className="card recent" to={watch(item.episodeId)}>
+      <Poster film={item} wide />
       <progress aria-label="Đã xem" max={100} value={item.percent} />
       <h3>{item.title}</h3>
       <p>
@@ -178,30 +178,26 @@ export function Home() {
   const genres = useData<Page<Label>>(genresUrl)
   return (
     <>
-      {featured.isPending || banners.isPending ? (
+      {featured.isPaused || banners.isPaused ? <Empty>Đang ngoại tuyến. Hãy kết nối lại để tải phim.</Empty> : featured.isPending || banners.isPending ? (
         <div className="hero" aria-label="Đang tải phim nổi bật" />
       ) : <Result query={featured}>
         {(data) =>
           data.items.length || banners.data?.items.length ? (
             <Hero
               banners={banners.data?.items ?? []}
-              featured={[...data.items].sort(
-                (a, b) =>
-                  Number(b.playable) - Number(a.playable) ||
-                  Number(b.id === 'demo-movie-0') - Number(a.id === 'demo-movie-0'),
-              )}
+              featured={data.items}
             />
           ) : (
-            <div className="pt-24" />
+            <h1 className="pt-24 wrap">Khám phá phim</h1>
           )
         }
       </Result>}
       <div className="wrap home">
-        {user && (
+        {user && (!recent.isPending || recent.isPaused) && (
           <Result query={recent}>
             {(data) =>
               data.items.length > 0 && (
-                <Carousel title="Xem tiếp" more="/history">
+                <Carousel title="Tiếp tục xem" more="/history">
                   {data.items.map((row) => (
                     <RecentCard key={row.episodeId} item={row} />
                   ))}
@@ -212,8 +208,9 @@ export function Home() {
         )}
         <Shelf title="Top 10 thịnh hành" path="/movies/trending" more="/browse?feed=trending" top />
         <Shelf title="Mới cập nhật" path="/movies/latest" more="/browse?sort=latest" />
-        <Shelf defer title="Gợi ý cho bạn" path={user ? me + '/recommendations' : '/movies/trending'} />
-        <Shelf defer title="Phim nổi bật" path="/movies/featured" />
+        {user && !!recent.data?.items.length && <Shelf defer title="Gợi ý cho bạn" path={me + '/recommendations'} />}
+        <Shelf defer title="Phim lẻ" path="/movies?kind=MOVIE" more="/movies" />
+        <Shelf defer title="Phim bộ" path="/movies?kind=TV_SERIES" more="/series" />
         {user && <Shelf defer title="Danh sách của tôi" path={me + '/bookmarks'} more="/my-list" />}
         {genres.data?.items.slice(0, 12).map((g) => (
           <Shelf
@@ -245,7 +242,9 @@ export function filters(params: URLSearchParams, path: string) {
 }
 function SearchField({ initial, search }: { initial: string; search: (value: string) => void }) {
   const [value, set] = useState(initial)
+  const field = useRef<HTMLInputElement>(null)
   useEffect(() => set(initial), [initial])
+  const [composing, compose] = useState(false)
   const [q, debounce] = useState('')
   const [show, open] = useState(false)
   useEffect(() => {
@@ -255,13 +254,14 @@ function SearchField({ initial, search }: { initial: string; search: (value: str
   const list = useData<Page<Film>>(
     '/movies/suggestions?limit=5&q=' + encodeURIComponent(q),
     false,
-    show && !!q,
+    show && !!q && !composing && q === value.trim(),
   )
   return (
     <form
       className="search row"
       onSubmit={(e) => {
         e.preventDefault()
+        if (composing) return
         open(false)
         search(value.trim())
       }}
@@ -269,12 +269,29 @@ function SearchField({ initial, search }: { initial: string; search: (value: str
         if (!e.currentTarget.contains(e.relatedTarget)) open(false)
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') open(false)
+        if (e.key === 'Escape') {
+          open(false)
+          field.current?.focus()
+        }
+        if (e.target instanceof HTMLAnchorElement && ['ArrowUp','ArrowDown'].includes(e.key)) {
+          e.preventDefault()
+          const target = e.key === 'ArrowDown' ? e.target.nextElementSibling : e.target.previousElementSibling
+          if (target instanceof HTMLElement) target.focus()
+          else field.current?.focus()
+        }
       }}
     >
       <input
+        ref={field}
         type="search"
-        autoFocus={location.pathname === '/search'}
+        onCompositionStart={() => compose(true)}
+        onCompositionEnd={() => compose(false)}
+        onKeyDown={e => {
+          if (e.key === 'ArrowDown' && !composing) {
+            e.preventDefault()
+            e.currentTarget.form?.querySelector<HTMLElement>('.suggest a')?.focus()
+          }
+        }}
         aria-label="Tìm phim"
         placeholder="Tên phim, diễn viên, đạo diễn…"
         maxLength={100}
@@ -287,7 +304,7 @@ function SearchField({ initial, search }: { initial: string; search: (value: str
       <Button className="primary" aria-label="Tìm kiếm">
         <Search />
       </Button>
-      {show && q && value.trim() === q && !!list.data?.total && (
+      {show && !composing && q && value.trim() === q && !!list.data?.total && (
         <div className="suggest panel">
           {list.data.items.map((f) => (
             <Link key={f.id} to={detail(f.slug)}>
@@ -308,6 +325,8 @@ const titles: Record<string, string> = {
 export function Browse() {
   const { pathname } = useLocation()
   const [params, set] = useSearchParams()
+  const [expanded, expand] = useState(false)
+  const active = [...params].filter(([key]) => ['genre','country','kind','year','quality','releaseStatus','q'].includes(key))
   const personal = pathname === '/my-list'
   const genres = useData<Page<Label>>(genresUrl)
   const countries = useData<Page<Label>>(countriesUrl)
@@ -337,10 +356,18 @@ export function Browse() {
     )
   }
   return (
-    <main className="wrap page">
+    <div className="wrap page">
       <h1>{weekly ? 'Thịnh hành 7 ngày' : titles[pathname] ?? 'Khám phá'}</h1>
-      <SearchField key={params.toString()} initial={params.get('q') ?? ''} search={(v) => update('q', v)} />
-      <div className="row filters">
+      <SearchField initial={params.get('q') ?? ''} search={(v) => update('q', v)} />
+      <div className="filterActions row">
+        <Button aria-expanded={expanded} aria-controls="advanced" onClick={() => expand(!expanded)}>Bộ lọc ({active.length})</Button>
+        {query.data && <span className="muted">{query.data.total} phim</span>}
+        {active.map(([key,value]) => <Button key={key} onClick={() => update(key, '')}>
+          {(key === 'genre' ? genres : countries).data?.items.find(i => i.slug === value)?.name ??
+            ({ MOVIE: 'Phim lẻ', TV_SERIES: 'Phim bộ', UPCOMING: 'Sắp chiếu', ONGOING: 'Đang chiếu', COMPLETED: 'Hoàn thành' } as Record<string,string>)[value] ?? value} ×
+        </Button>)}
+      </div>
+      <div id="advanced" className={'row filters advanced' + (expanded ? ' expanded' : '')}>
         {select('genre', 'Thể loại', genres.data?.items.map((g) => [g.slug, g.name]) ?? [])}
         {select('country', 'Quốc gia', countries.data?.items.map((g) => [g.slug, g.name]) ?? [])}
         {select(
@@ -382,12 +409,12 @@ export function Browse() {
                 ))}
               </div>
             ) : (
-              <Empty />
+              <Empty>Không có nội dung phù hợp. <Button onClick={() => set({})}>Bỏ bộ lọc</Button></Empty>
             )}
             <Pager {...data} go={(n) => update('page', String(n))} />
           </>
         )}
       </Result>
-    </main>
+    </div>
   )
 }

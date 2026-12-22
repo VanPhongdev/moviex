@@ -5,6 +5,10 @@ import type { Page } from '../services/models'
 import { invalidate, message, request, useData } from '../services/session'
 import { Button, Pages, Result, Table, Choices, useWrite } from './common'
 
+const stateLabel = (value: string) => ({
+  PENDING: 'Đang chờ', PROCESSING: 'Đang chuyển mã', READY: 'Sẵn sàng', FAILED: 'Lỗi',
+  ERROR: 'Lỗi', CANCELLED: 'Đã hủy', SUCCEEDED: 'Hoàn tất',
+} as Record<string,string>)[value] ?? value
 type Asset = { id: string; kind: string; state: string; sizeBytes: string; references: number }
 type Job = {
   id: string
@@ -106,7 +110,7 @@ function Upload({ kind, episode, done }: { kind: string; episode?: string; done?
       )}
       {upload.isPending && (
         <div role="status">
-          <progress value={percent} max={100} />{' '}
+          <progress aria-label="Tiến độ tải lên" value={percent} max={100} />{' '}
           {percent === 100 ? 'Máy chủ đang xử lý' : percent === undefined ? 'Đang gửi…' : percent + '%'}
         </div>
       )}
@@ -151,7 +155,7 @@ function Jobs({ rows }: { rows: Job[] }) {
           const action = retry ? 'Thử lại' : 'Hủy xử lý'
           return [
             j.episodeId,
-            j.state + ' ' + (j.errorCode ?? ''),
+            stateLabel(j.state) + ' ' + (j.errorCode ?? ''),
             j.progress + '%',
             j.attempts,
             retry || ['PENDING', 'PROCESSING'].includes(j.state) ? (
@@ -193,7 +197,7 @@ function EpisodeSources({ id }: { id: string }) {
               heads={['Nguồn', 'Trạng thái', 'Chiều cao', 'Bit/s']}
               rows={data.sources
                 .filter((s) => !s.deletedAt)
-                .map((s) => [s.type, s.state, s.height, s.bitrate])}
+                .map((s) => [s.type, stateLabel(s.state), s.height, s.bitrate])}
             />
             {data.sources.some((s) => s.type === 'MP4' && !s.deletedAt && s.state === 'READY') && (
               <Button disabled={play.isPending} onClick={() => play.mutate()}>
@@ -288,7 +292,7 @@ export function Media() {
                 rows={rows.map((a) => [
                   a.id,
                   a.kind,
-                  a.state,
+                  stateLabel(a.state),
                   a.sizeBytes,
                   a.references,
                   <Button

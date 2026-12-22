@@ -1,3 +1,4 @@
+import { episodeName } from '../services/presentation'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Modal, Pager } from '../ui'
@@ -6,6 +7,7 @@ import {
   Button,
   Choices,
   Options,
+  display,
   Result,
   Table,
   date,
@@ -66,7 +68,7 @@ const active = (r: Item) => !r.deletedAt
 const name = (r: Item) => r.name || r.title
 const title = (r: Item) => name(r) + ' · ' + (r.slug || r.id)
 const status = (r: Item) =>
-  r.deletedAt ? 'Đã xóa' : r.publishState || (r.enabled === false ? 'Tắt' : 'Hoạt động')
+  r.deletedAt ? 'Đã xóa' : display(r.publishState) || (r.enabled === false ? 'Tắt' : 'Hoạt động')
 function Related({
   resource,
   name: field,
@@ -154,6 +156,7 @@ function MovieFields({ r }: { r: Partial<Item> }) {
         <input name="featured" type="checkbox" defaultChecked={r.featured} />
         Nổi bật
       </label>
+      <h2 className="col-span-full">Phân loại và ê-kíp</h2>
       <label>
         Thể loại · Ctrl để chọn nhiều
         <Related multiple resource="genres" name="genreIds" selected={r.genres?.map((g) => g.genreId)} />
@@ -205,6 +208,7 @@ function MovieFields({ r }: { r: Partial<Item> }) {
           Thêm phân công
         </Button>
       </div>
+      <h2 className="col-span-full">Hình ảnh và trailer</h2>
       <AssetField kind="POSTER" name="posterId" value={r.posterId} />
       <AssetField kind="BACKDROP" name="backdropId" value={r.backdropId} />
       <AssetField kind="TRAILER" name="trailerId" value={r.trailerId} />
@@ -220,7 +224,7 @@ function Filmography({ id }: { id: string }) {
           <h2>Phim tham gia</h2>
           {p.credits.map((c, i) => (
             <Link key={i} to={'/admin/movies/' + c.movie?.id}>
-              {c.movie?.title} · {c.role} {c.characterName}
+              {c.movie?.title} · {display(c.role)} {c.characterName}
             </Link>
           ))}
         </div>
@@ -287,11 +291,24 @@ function Editor({ resource, r, back }: { resource: string; r: Partial<Item>; bac
     <form
       className="stack"
       ref={dirty.ref}
+      onChange={dirty.refresh}
+      onClick={() => queueMicrotask(dirty.refresh)}
+      onInvalid={e => {
+        warn('Kiểm tra các trường được đánh dấu trước khi lưu.')
+        const input = e.target as HTMLInputElement
+        input.setAttribute('aria-invalid', 'true')
+        input.addEventListener('input', () => input.removeAttribute('aria-invalid'), { once: true })
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         submit(e.currentTarget)
       }}
     >
+      <div className="editorStatus">
+        {movie && <h2>Thông tin phim</h2>}
+        <span role="status">{dirty.pending && 'Chưa lưu'}</span>
+        {error && <p role="alert">{error}</p>}
+      </div>
       <div className="duo">
         {!technical &&
           (movie || episode || season || banner ? (
@@ -422,8 +439,7 @@ function Editor({ resource, r, back }: { resource: string; r: Partial<Item>; bac
           </>
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
-      {w.feedback}
+      {!error && w.feedback}
       <div className="row">
         <Button className="primary" disabled={w.busy}>
           Lưu
@@ -461,7 +477,7 @@ export function MovieEditor() {
               {[r.posterId, r.backdropId].map((v) => v && <ImagePreview key={v} id={v} />)}
             </div>
             <p>
-              {r.originalTitle} · {r.releaseYear} · {r.ageRating} · {r.language}
+              {[r.originalTitle, r.releaseYear, r.ageRating, r.language === 'vi' ? 'Tiếng Việt' : r.language].filter(Boolean).join(' · ')}
             </p>
             <p>{r.synopsis}</p>
             {r.seasons.map((s) => (
@@ -471,7 +487,7 @@ export function MovieEditor() {
                 </strong>
                 {s.episodes.map((e) => (
                   <Link className="block" key={e.id} to={'/admin/media?episode=' + e.id}>
-                    {e.number} · {e.title} · {status(e)} → Nguồn phát
+                    {episodeName({ number: e.number ?? 0, title: e.title })} · {status(e)} → Nguồn phát
                   </Link>
                 ))}
               </div>
@@ -559,9 +575,9 @@ export function Catalog({ resource, label }: { resource: string; label: string }
                       </>
                     ) : (
                       <>
-                        {r.slug || r.kind || r.birthDate?.slice(0, 10)}
+                        {r.slug || display(r.kind) || r.birthDate?.slice(0, 10)}
                         <small>
-                          {r.movieId || r.seasonId || r.kind} {r.number}
+                          {r.movieId || r.seasonId || display(r.kind)} {r.number}
                         </small>
                       </>
                     ),

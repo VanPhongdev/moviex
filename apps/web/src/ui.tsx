@@ -1,15 +1,16 @@
 import {
-  useEffect,
+  lazy, Suspense, useId, useLayoutEffect, useEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react'
+import { artwork, availability } from './services/presentation'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { useQuery, useMutation, type UseQueryResult } from '@tanstack/react-query'
-import { art, detail, me, type Film, type Page } from './services/models'
+import { detail, me, type Film, type Page } from './services/models'
 import {
   cache,
   invalidate,
@@ -23,27 +24,34 @@ import {
 } from './services/session'
 
 export function Button({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button className={'btn ' + className} {...props} />
+  return <button title={props['aria-label']} className={'btn ' + className} {...props} />
 }
 export function Field({
   label,
   error,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
+  const id = useId()
+  const [reveal, toggle] = useState(false)
   return (
     <label>
       {label}
-      <input {...props} aria-invalid={!!error} />
-      {error && <small role="alert">{error}</small>}
+      <input aria-label={label} {...props} type={reveal ? 'text' : props.type} aria-describedby={error ? id : undefined} aria-invalid={!!error} />
+      {props.type === 'password' && <button type="button" className="reveal" aria-label={'Hiện ' + label} aria-pressed={reveal} onClick={() => toggle(!reveal)}>{reveal ? 'Ẩn' : 'Hiện'}</button>}
+      {error && <small id={id} role="alert">{error}</small>}
     </label>
   )
 }
 export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!
+    const trigger = document.activeElement
     dialog.showModal()
-    return () => dialog.close()
+    return () => {
+      dialog.close()
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true })
+    }
   }, [])
   return (
     <dialog
@@ -51,7 +59,10 @@ export function Modal({ title, close, children }: { title: string; close: () => 
       onCancel={close}
       aria-label={title}
       onClick={(e) => {
-        if (e.target === ref.current) close()
+        if (e.target === ref.current) {
+          const rect = e.currentTarget.getBoundingClientRect()
+          if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) close()
+        }
       }}
     >
       <section className="panel">
@@ -85,6 +96,8 @@ export function Result<T>({
   query: UseQueryResult<T>
   children: (data: T) => ReactNode
 }) {
+  if (query.isPaused && query.data === undefined)
+    return <Empty>Đang ngoại tuyến. Dữ liệu sẽ tự tải khi có mạng. <Button onClick={() => query.refetch()}>Thử lại</Button></Empty>
   if (query.isError)
     return (
       <Empty>
@@ -114,8 +127,6 @@ export function Pager({
     </div>
   )
 }
-const illustrations = import.meta.glob<string>('./assets/poster-*.webp', { eager: true, query: '?url', import: 'default' })
-
 type Pending = { id: string; signal: AbortSignal; resolve: (v: { bookmarked: boolean }) => void; reject: (e: unknown) => void }
 const batches = new Map<number, Pending[]>()
 
@@ -182,46 +193,44 @@ export function Bookmark({ id }: { id: string }) {
     </Button>
   )
 }
-export function Poster({ film }: { film: Pick<Film, 'slug' | 'title'> & { posterId?: string | null } }) {
-  const [failed, setFailed] = useState(false)
-  const index = /^demo-movie-[0-9]$/.test(film.slug) ? Number(film.slug.at(-1)) : -1
-  if (film.posterId && !failed)
-    return (
-      <img
-        className="poster"
-        alt={film.title}
-        src={art(film.posterId)}
-        loading="lazy"
-        onError={() => setFailed(true)}
-      />
-    )
+export function Poster({ film, wide = false, banner, priority = false }: {
+  film: Parameters<typeof artwork>[0] & { title: string }
+  wide?: boolean
+  banner?: string | null
+  priority?: boolean
+}) {
+  const image = artwork(film, wide, banner)
+  const [failed, setFailed] = useState<string>()
+  const valid = image.src && image.src !== failed
   return (
-    <div
-      role="img"
-      aria-label={'Minh họa ' + film.title}
-      className={'poster ' + (index >= 0 ? 'illustration' : 'missing')}
-    >
-      {index >= 0 && <img src={illustrations['./assets/poster-' + index + '.webp']} width={323} height={485} loading="lazy" alt="" />}
-      {index < 0 && film.title}
-      <small>{index < 0 ? 'Chưa có ảnh' : 'Minh họa'}</small>
+    <div className={'poster' + (wide ? ' landscape' : '') + (!valid ? ' missing' : '')}>
+      {valid && <img src={image.src} srcSet={image.srcSet} sizes={image.srcSet ? '100vw' : undefined}
+        fetchPriority={priority ? 'high' : 'auto'} loading={priority ? 'eager' : 'lazy'}
+        width={wide ? 1672 : 323} height={wide ? 941 : 485} alt="" onError={() => setFailed(image.src)} />}
+      {(!valid || image.sample) && <small>{valid ? 'Minh họa' : 'Chưa có ảnh'}</small>}
     </div>
   )
 }
+
+const QuickView = lazy(() => import('./features/QuickView'))
 export function Card({ film, rank }: { film: Film; rank?: number }) {
+  const [open, show] = useState(false)
+  const guest = !useSession(s => s.user)
   return (
     <article className="card">
-      <Link to={detail(film.slug)}>
-        <div className="relative overflow-hidden rounded-xl">
-          <Poster film={film} />
-          {rank && <strong className="rank">{rank}</strong>}
-          {film.quality && <span className="quality">{film.quality}</span>}
-        </div>
-        <h3>{film.title}</h3>
-        <p>
-          {film.releaseYear} · {film.kind === 'MOVIE' ? 'Phim lẻ' : 'Phim bộ'}
-        </p>
-      </Link>
+      <button className="cover" aria-label={'Xem nhanh ' + film.title} aria-haspopup="dialog" onClick={() => show(true)}>
+        <Poster film={film} />
+        {rank && <strong className="rank">{rank}</strong>}
+        {film.quality && <span className="quality">{film.quality}</span>}
+        <span className="peek">Xem nhanh</span>
+      </button>
+      <h3><Link to={detail(film.slug)} title={film.title}>{film.title}</Link></h3>
+      <p>{film.releaseYear} · {film.kind === 'MOVIE' ? 'Phim lẻ' : 'Phim bộ'}</p>
+      <p className={film.playable ? 'available' : ''}>{availability(film, guest)}</p>
       <Bookmark id={film.id} />
+      {open && <Modal title={film.title} close={() => show(false)}>
+        <Suspense fallback={<Skeleton />}><QuickView slug={film.slug} /></Suspense>
+      </Modal>}
     </article>
   )
 }
@@ -307,7 +316,7 @@ export function Shelf({
     return () => observer.disconnect()
   }, [ready])
   const query = useData<Page<Film>>(path, path.startsWith(me), ready)
-  if (!ready || query.isPending) return <div ref={marker} className="rail" style={{ minHeight: 320 }} aria-label="Đang tải danh sách" />
+  if (!ready || (query.isPending && !query.isPaused)) return <div ref={marker} className="rail railPlaceholder" aria-label="Đang tải danh sách" />
   return (
     <Result query={query}>
       {(data) =>

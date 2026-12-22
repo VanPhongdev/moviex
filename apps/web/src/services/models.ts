@@ -1,12 +1,13 @@
 export type Page<T> = { items: T[]; page: number; total: number; totalPages: number }
 export type Label = { id: string; name: string; slug: string }
-export type Episode = { id: string; number: number; title: string; playable: boolean; demoPlayable?: boolean }
+export type Episode = { id: string; number: number; title: string; durationSeconds?: number | null; playable: boolean; demoPlayable?: boolean }
 export type Film = {
   id: string
   title: string
   slug: string
   originalTitle: string | null
   kind: 'MOVIE' | 'TV_SERIES'
+  trailerAvailable?: boolean
   posterId: string | null
   backdropId: string | null
   releaseYear: number
@@ -34,6 +35,8 @@ export type Detail = Film & {
 export const episodes = (film?: Detail) =>
   film?.feature ? [film.feature] : (film?.seasons.flatMap((s) => s.episodes).filter((e) => e.playable) ?? [])
 export type Recent = {
+  posterId?: string | null
+  backdropId?: string | null
   episodeId: string
   movieId: string
   title: string

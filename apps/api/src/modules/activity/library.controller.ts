@@ -29,6 +29,8 @@ function position(seconds: number, durationSeconds: number) {
 }
 
 interface HistoryRow {
+  posterId: string | null
+  backdropId: string | null
   episodeId: string
   movieId: string
   slug: string
@@ -141,16 +143,21 @@ export class LibraryController {
 
   private rows(userId: string, query: HistoryQuery, ongoing: boolean) {
     const cte = sql`WITH recent AS (
-      SELECT h.episodeId, m.id movieId, m.slug, m.title, s.number seasonNumber, e.number episodeNumber,
+      SELECT h.episodeId, m.id movieId, m.slug, m.title, poster.id posterId, backdrop.id backdropId, s.number seasonNumber, e.number episodeNumber,
         h.lastWatchedAt, h.revision, LEAST(h.seconds,e.durationSeconds) seconds, e.durationSeconds,
         ROW_NUMBER() OVER(PARTITION BY m.id ORDER BY h.revision DESC,h.lastWatchedAt DESC,h.episodeId DESC) AS rn
       FROM WatchHistory h JOIN Episode e ON e.id=h.episodeId JOIN Season s ON s.id=e.seasonId JOIN Movie m ON m.id=s.movieId
+      LEFT JOIN MediaAsset poster ON poster.id=m.posterId AND poster.isPublic=TRUE AND poster.kind='POSTER'
+        AND poster.state='READY' AND poster.deletedAt IS NULL
+      LEFT JOIN MediaAsset backdrop ON backdrop.id=m.backdropId AND backdrop.isPublic=TRUE AND backdrop.kind='BACKDROP'
+        AND backdrop.state='READY' AND backdrop.deletedAt IS NULL
       WHERE h.userId=${userId} AND e.durationSeconds>0 AND e.deletedAt IS NULL AND s.deletedAt IS NULL AND m.deletedAt IS NULL
         AND e.publishState='PUBLISHED' AND s.publishState='PUBLISHED' AND m.publishState='PUBLISHED'
         AND EXISTS (SELECT 1 FROM VideoSource v JOIN MediaAsset a ON a.id=v.assetId
           WHERE v.episodeId=e.id AND v.state='READY' AND v.type='MP4' AND v.deletedAt IS NULL
             AND a.kind='VIDEO' AND a.state='READY' AND a.deletedAt IS NULL AND a.isPublic=FALSE)
         ${query.q ? sql`AND (LOCATE(${query.q},m.title)>0 OR LOCATE(${query.q},m.originalTitle)>0)` : Prisma.empty}
+        ${query.movieId ? sql`AND m.id=${query.movieId}` : Prisma.empty}
         ${query.kind ? sql`AND m.kind=${query.kind}` : Prisma.empty}
     )`
     const where = ongoing ? sql`WHERE rn=1 AND seconds>0 AND seconds*100<durationSeconds*90`
@@ -159,7 +166,7 @@ export class LibraryController {
     const order = query.sort === 'oldest' ? sql`revision,lastWatchedAt,episodeId` : sql`revision DESC,lastWatchedAt DESC,episodeId DESC`
     return this.store.read(async tx => {
       const [count] = await tx.$queryRaw<{total: bigint}[]>(sql`${cte} SELECT COUNT(*) total FROM recent ${where}`)
-      const rows = await tx.$queryRaw<HistoryRow[]>(sql`${cte} SELECT episodeId,movieId,slug,title,seasonNumber,episodeNumber,
+      const rows = await tx.$queryRaw<HistoryRow[]>(sql`${cte} SELECT episodeId,movieId,slug,title,posterId,backdropId,seasonNumber,episodeNumber,
         lastWatchedAt,seconds,durationSeconds FROM recent ${where} ORDER BY ${order}
         LIMIT ${query.limit} OFFSET ${(query.page - 1) * query.limit}`)
       const items = rows.map(row => ({ ...row, ...position(Number(row.seconds), row.durationSeconds) }))

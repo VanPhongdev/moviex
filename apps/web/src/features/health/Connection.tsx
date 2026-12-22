@@ -12,7 +12,7 @@ export function Connection() {
     retry: false, networkMode: 'always', refetchInterval: 30000,
   })
   const busy = query.isFetching
-  const label = busy ? 'Đang kiểm tra kết nối…'
+  const label = query.isPaused ? 'Đang ngoại tuyến' : busy ? 'Đang kiểm tra kết nối…'
     : query.isError ? 'Không thể kết nối API' : 'Đã kết nối API'
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Flag, Share2 } from 'lucide-react'
-import { art, date, me, watch, type Detail, type Page, type Settings } from '../services/models'
+import { date, type Recent, me, watch, type Detail, type Page, type Settings } from '../services/models'
 import { change, message, request, signIn, toast, useData, useSession } from '../services/session'
 import { Bookmark, Button, Empty, Modal, Pager, Poster, Result, Shelf } from '../ui'
+import { episodeName } from '../services/presentation'
 import { Facts, WatchButton } from './catalog'
 
 export function Report({ id, comment = false }: { id: string; comment?: boolean }) {
@@ -94,7 +95,7 @@ export function Feedback({ movie }: { movie: Detail }) {
   return (
     <section className="stack">
       <h2>
-        Đánh giá · {movie.ratingAverage?.toFixed(1) ?? '—'} / 10 ({movie.ratingCount})
+        {movie.ratingAverage === null ? 'Chưa có đánh giá' : 'Đánh giá · ' + movie.ratingAverage.toFixed(1) + ' / 10 (' + movie.ratingCount + ')'}
       </h2>
       {user ? (
         <Result query={rating}>
@@ -258,17 +259,40 @@ const labels: Record<string, string> = {
   ONGOING: 'Đang chiếu',
   UPCOMING: 'Sắp chiếu',
 }
-export function Movie() {
+function Episodes({film}: {film: Detail}) {
   const guest = !useSession(s => s.user)
+  const [season, choose] = useState(0)
+  const progress = useData<Page<Recent>>(me + '/history?movieId=' + encodeURIComponent(film.id) + '&limit=100', true)
+  const latest = progress.data?.items[0]
+  const current = film.seasons.find(s => s.number === (season || latest?.seasonNumber)) ?? film.seasons[0]
+  if (!current) return <Empty>Chưa có tập nào được phát hành.</Empty>
+  return <section id="episodes" className="stack episodeList">
+    <div className="row"><h2>Danh sách tập</h2>
+      <select aria-label="Chọn mùa" value={current.number} onChange={e => choose(Number(e.target.value))}>
+        {film.seasons.map(s => <option value={s.number} key={s.id}>Mùa {s.number}</option>)}
+      </select>
+    </div>
+    <div className="row">{current.episodes.map(e => {
+      const record = progress.data?.items.find(item => item.episodeId === e.id)
+      const name = episodeName(e) + (e.durationSeconds ? ' · ' + Math.ceil(e.durationSeconds / 60) + ' phút' : '')
+      return e.playable ? <Link key={e.id} aria-current={e.id === latest?.episodeId ? 'true' : undefined}
+        className="btn" to={guest && !e.demoPlayable ? '/login?next=' + encodeURIComponent(watch(e.id)) : watch(e.id)}>
+        {name}{record && ' · ' + Math.round(record.percent) + '%'}{guest && !e.demoPlayable && ' · Đăng nhập'}
+      </Link> : <span className="muted" key={e.id}>{name} · Chưa có nguồn</span>
+    })}</div>
+  </section>
+}
+
+export function Movie() {
   const { slug = '' } = useParams()
   const query = useData<Detail>('/movies/' + encodeURIComponent(slug))
   const [trailer, show] = useState(false)
   return (
-    <main className="wrap page">
+    <div className="wrap page">
       <Result query={query}>
         {(film) => (
           <>
-            {film.backdropId && <img alt="" className="detailBack" src={art(film.backdropId)} />}
+            <div className="detailBack"><Poster film={film} wide priority /></div>
             <div className="detail">
               <Poster film={film} />
               <section className="stack">
@@ -278,10 +302,11 @@ export function Movie() {
                 <div className="row">
                   <WatchButton film={film} />
                   <Bookmark id={film.id} />
+                  {film.seasons.length > 0 && <a className="btn" href="#episodes">Chọn tập</a>}
                   {film.trailerId && <Button onClick={() => show(true)}>Trailer</Button>}
                   <Button
                     onClick={() =>
-                      navigator.clipboard.writeText(location.href).then(
+                      navigator.clipboard.writeText(location.origin + location.pathname).then(
                         () => toast('Đã sao chép liên kết'),
                         () => toast('Không thể sao chép'),
                       )
@@ -296,7 +321,7 @@ export function Movie() {
                 <p className="muted">
                   {[
                     film.countries.map((c) => c.name).join(', '),
-                    film.language,
+                    ({vi:'Tiếng Việt',en:'Tiếng Anh',ko:'Tiếng Hàn',ja:'Tiếng Nhật'} as Record<string,string>)[film.language] ?? film.language,
                     labels[film.releaseStatus],
                     film.releaseDate,
                     film.imdbScore && 'IMDb ' + film.imdbScore,
@@ -315,22 +340,9 @@ export function Movie() {
                     </p>
                   ))}
                 </div>
-                {film.seasons.map((s) => (
-                  <div className="row" key={s.id}>
-                    <b>Mùa {s.number}</b>
-                    {s.episodes.map((e) =>
-                      e.playable ? (
-                        <Link key={e.id} className="btn" to={guest && !e.demoPlayable ? '/login?next=' + encodeURIComponent(watch(e.id)) : watch(e.id)}>
-                          Tập {e.number} · {e.title}
-                        </Link>
-                      ) : (
-                        <span key={e.id}>{e.title} chưa có nguồn</span>
-                      ),
-                    )}
-                  </div>
-                ))}
               </section>
             </div>
+            {film.kind === 'TV_SERIES' && <Episodes film={film} />}
             {trailer && film.trailerId && (
               <Modal title="Trailer" close={() => show(false)}>
                 <video controls playsInline src={'/media/trailers/' + film.trailerId} />
@@ -341,6 +353,6 @@ export function Movie() {
           </>
         )}
       </Result>
-    </main>
+    </div>
   )
 }

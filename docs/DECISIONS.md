@@ -94,3 +94,11 @@
 - React Router data router bọc cây route hiện tại để chặn điều hướng khi form khác bản gốc. Không đẩy history giả. Query theo trang, giữ ID đã chọn độc lập với kết quả tìm. Gom trạng thái bookmark theo epoch tài khoản. Không lưu dữ liệu riêng trong browser storage.
 - Dùng WebP dẫn xuất từ PNG hiện có, chỉ import HLS.js khi cần MSE. Preview áp CSP cùng origin, cho phép blob cần cho media và worker, inline style phục vụ Motion. Dev HMR tách riêng. Trước khi public cần kiểm tra lại header HTML thực, HTTPS, Secure cookie, proxy, origin và giới hạn vé RAM. Không suy rộng chính sách preview sang môi trường khác.
 - Giữ Prisma 7, pin mysql2 gián tiếp 3.27.0 và jsdom 27.4.0 để dùng parse5 8.1.1. Kiểm lại override khi thay Prisma hoặc Vitest.
+
+## 2026-12-22 · Giao diện xem phim
+
+Dùng Be Vietnam Pro 400/600/800 với WOFF2 Latin và Vietnamese từ Fontsource, tải cùng ứng dụng theo unicode-range. Giữ giấy phép OFL trong public. Không preload tất cả các kiểu chữ. Màu, khoảng cách và tỷ lệ ảnh nằm ở theme.css, quản trị dùng cùng token và bảng cuộn riêng.
+
+Ảnh CMS công khai được ưu tiên. Adapter presentation.ts ánh xạ bộ minh họa có sẵn theo khóa bất biến của mười bản ghi seed trong prisma/catalog.ts, không phân tích slug hoặc sắp lại thứ tự API. Không dùng ảnh của bản tham chiếu trong ứng dụng. Trạng thái phát và trailer độc lập.
+
+Quick View tải chi tiết khi mở, dùng dialog native và giữ URL danh sách. Giao diện dùng cùng bộ nhớ đệm phân theo phiên cho lịch sử trên chi tiết và hộp thoại. Header và thanh dưới không dựng trên watch. Dùng native controls, không thay máy phát hoặc cấp quyền. Metadata phụ thuộc route được tạo trong DOM, HTML tĩnh có mặc định noindex cho tới khi xác định trang công khai.

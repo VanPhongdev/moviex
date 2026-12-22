@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Monitor, SkipBack, SkipForward } from 'lucide-react'
+import { episodeName } from '../services/presentation'
 import { detail, episodes, me, watch, type Detail, type Settings } from '../services/models'
 import {
   ApiError,
@@ -78,11 +79,11 @@ export default function Player() {
   if (guest && query.error instanceof ApiError && query.error.status === 403)
     return <Navigate replace to={signIn()} />
   return (
-    <main className="page wrap">
+    <div className="watchPage">
       <Result query={query}>
         {(data) => <Screen key={id + ':' + attempt} id={id} {...data} reload={() => retry((n) => n + 1)} />}
       </Result>
-    </main>
+    </div>
   )
 }
 function Screen({
@@ -101,6 +102,11 @@ function Screen({
   const info = useData<Detail>('/movies/' + ticket.movieSlug)
   const settings = useData<Settings>('/settings/public')
   const all = episodes(info.data).filter(e => !guest || e.demoPlayable)
+  const label = (e: (typeof all)[number]) => {
+    const seasons = info.data?.seasons
+    const season = seasons?.find(s => s.episodes.some(item => item.id === e.id))
+    return (season && seasons!.length > 1 ? 'Mùa ' + season.number + ' · ' : '') + episodeName(e)
+  }
   const index = all.findIndex((e) => e.id === id)
   const previous = all[index - 1],
     next = index >= 0 ? all[index + 1] : undefined
@@ -263,10 +269,10 @@ function Screen({
   }, [ticket, source])
   return (
     <section className={'stack player ' + (wide ? 'wide' : '')}>
-      <Link to={detail(ticket.movieSlug)}>
-        ‹ {movie?.title ?? 'Chi tiết phim'} {all[index]?.number ? ' · ' + all[index].title : ''}
-      </Link>
-      <div className="relative bg-black">
+      <h1><Link to={detail(ticket.movieSlug)}>
+        ‹ {movie?.title ?? 'Chi tiết phim'} {all[index]?.number ? ' · ' + label(all[index]) : ''}
+      </Link></h1>
+      <div className="relative bg-black screen">
         <video
           controls
           playsInline
@@ -387,6 +393,9 @@ function Screen({
         )}
         {!guest && movie && <Report id={movie.id} />}
       </div>
+      {all.length > 1 && <div className="row episodeList" aria-label="Chọn tập">
+        {all.map(e => <Link key={e.id} className="btn" aria-current={e.id === id ? 'page' : undefined} to={watch(e.id)}>{label(e)}</Link>)}
+      </div>}
       <p className="muted">
         K phát hoặc dừng · ← → tua 10 giây · M bật/tắt tiếng · F toàn màn hình · T rạp phim
       </p>

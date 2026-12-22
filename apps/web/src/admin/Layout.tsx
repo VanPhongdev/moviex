@@ -67,9 +67,9 @@ export default function Layout() {
   const profile = useData<Profile>(me, true, !!user, 30000)
   const [compact, set] = useState(false)
   const { pathname } = useLocation()
-  const [mobile, setMobile] = useState(() => matchMedia('(max-width: 900px)').matches)
+  const [mobile, setMobile] = useState(() => matchMedia('(max-width: 1023px)').matches)
   useEffect(() => {
-    const screen = matchMedia('(max-width: 900px)')
+    const screen = matchMedia('(max-width: 1023px)')
     const sync = () => {
       setMobile(screen.matches)
       set(false)
@@ -127,7 +127,7 @@ export default function Layout() {
               </Link>
             </aside>
             {compact && <button className="veil" aria-label="Đóng menu" onClick={() => set(false)} />}
-            <main inert={mobile && compact}>
+            <div className="adminBody" inert={mobile && compact}>
               <div className="bar row">
                 <Button
                   id="adminToggle"
@@ -147,8 +147,8 @@ export default function Layout() {
                   </span>
                 </Link>
               </div>
-              <div className="workspace stack" key={pathname}>
-                <h1>{title}</h1>
+              <div tabIndex={-1} className="workspace stack" key={pathname}>
+                <h1>{title || (pathname === '/admin' ? 'Tổng quan' : 'Quản trị')}</h1>
                 <Suspense fallback={<Skeleton />}>
                   <Routes>
                     <Route path="/admin" element={<Dashboard />} />
@@ -170,11 +170,11 @@ export default function Layout() {
                         }
                       />
                     ))}
-                    <Route path="*" element={<Empty>404 · Không tìm thấy trang</Empty>} />
+                    <Route path="*" element={<Empty>404 · Không tìm thấy trang <Link to="/admin">Về tổng quan</Link></Empty>} />
                   </Routes>
                 </Suspense>
               </div>
-            </main>
+            </div>
           </div>
         )
       }

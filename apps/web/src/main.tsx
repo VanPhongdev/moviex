@@ -1,3 +1,4 @@
+import { DocumentHead } from './DocumentHead'
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -80,7 +81,7 @@ function Header({ settings }: { settings?: Settings }) {
       <ChevronDown size={15} />
     </button>
   )
-  const top = <Link to="/browse?sort=popular">Top phim</Link>
+  const top = <Link to="/browse?feed=trending">Top phim</Link>
   const list = (
     <NavLink to="/my-list" aria-label="Danh sách của tôi" title="Danh sách của tôi">
       <Bookmark />
@@ -114,14 +115,16 @@ function Header({ settings }: { settings?: Settings }) {
             </>
           )}
         </Link>
-        <nav>
+        <nav aria-label="Điều hướng chính">
           {links}
+          <NavLink to="/browse">Khám phá</NavLink>
           {pick('Thể loại')}
           {pick('Quốc gia')}
           {top}
         </nav>
         <div className="tools">
           {find}
+          {!user && list}
           {user && (
             <>
               {list}
@@ -133,7 +136,7 @@ function Header({ settings }: { settings?: Settings }) {
             </>
           )}
           {!user && (
-            <Link className="btn primary" to="/login">
+            <Link className="btn signIn" to="/login">
               Đăng nhập
             </Link>
           )}
@@ -142,7 +145,7 @@ function Header({ settings }: { settings?: Settings }) {
           </button>
         </div>
       </header>
-      <div className="bottom">
+      <div className="bottom" role="navigation" aria-label="Điều hướng nhanh">
         <NavLink to="/" aria-label="Trang chủ">
           <House />
         </NavLink>
@@ -198,6 +201,21 @@ function Header({ settings }: { settings?: Settings }) {
     </>
   )
 }
+function Shell() {
+  return <>
+    <a className="skip" href="#content" onClick={event => {
+      event.preventDefault()
+      const main = document.querySelector<HTMLElement>('.workspace') ?? document.getElementById('content')
+      main?.focus({preventScroll:true})
+      main?.scrollIntoView({block:'start'})
+    }}>Bỏ qua điều hướng</a>
+    <DocumentHead />
+    <App />
+  </>
+}
+function Content({children}: {children: ReactNode}) {
+  return <main id="content" tabIndex={-1}>{children}</main>
+}
 function App() {
   const { ready, error, epoch } = useSession()
   const { pathname } = useLocation()
@@ -205,40 +223,48 @@ function App() {
   const notice = useToast((s) => s.message)
   useEffect(() => {
     const favicon = document.querySelector<HTMLLinkElement>('link[rel=icon]')
-    if (favicon) favicon.href = settings.data?.FAVICON ? art(settings.data.FAVICON) : 'data:,'
+    if (favicon) favicon.href = settings.data?.FAVICON ? art(settings.data.FAVICON) : '/moviex.svg'
   }, [settings.data])
+  useEffect(() => {
+    if (!error) return
+    const reconnect = () => { void bootstrap() }
+    window.addEventListener('online', reconnect)
+    return () => window.removeEventListener('online', reconnect)
+  }, [error])
   if (pathname === '/health')
     return (
-      <main className="wrap page">
+      <Content><div className="wrap page">
         <Link to="/">MovieX</Link>
-        <Connection />
-      </main>
+        <h1>Trạng thái kết nối</h1><Connection />
+      </div></Content>
     )
   if (error)
     return (
-      <Empty>
+      <Content><Empty>
         Không khôi phục được phiên. <Button onClick={bootstrap}>Thử lại</Button>
-      </Empty>
+      </Empty></Content>
     )
-  if (!ready) return <Skeleton />
+  if (!ready) return <Content><Skeleton /></Content>
   if (/^\/admin(?:\/|$)/.test(pathname))
     return (
-      <Boundary key={epoch}>
+      <Content><Boundary key={epoch}>
         <Suspense fallback={<Skeleton />}>
           <Admin />
         </Suspense>
         <div role="status" className={notice ? 'toast' : ''}>{notice}</div>
-      </Boundary>
+      </Boundary></Content>
     )
+  const watch = pathname.startsWith('/watch/')
   const maintenance =
     settings.data?.MAINTENANCE && /^\/(?:$|movies|movie\/|watch\/|series|search|browse)/.test(pathname)
   return (
     <>
-      <Header settings={settings.data} />
+      {!watch && <Header settings={settings.data} />}
+      <Content>
       <Boundary key={pathname + epoch}>
         {maintenance ? (
           <Empty>
-            MovieX đang bảo trì. <Button onClick={() => settings.refetch()}>Kiểm tra lại</Button>
+            <h1>MovieX đang bảo trì.</h1> <Button onClick={() => settings.refetch()}>Kiểm tra lại</Button>
           </Empty>
         ) : (
           <Suspense fallback={<Skeleton />}>
@@ -296,7 +322,7 @@ function App() {
                   key={key}
                   path={'/' + key}
                   element={
-                    <main className="wrap page narrow">
+                    <div className="wrap page narrow">
                       <h1>{key === 'terms' ? 'Điều khoản' : 'Quyền riêng tư'}</h1>
                       <Result query={settings}>
                         {(s) => (
@@ -305,7 +331,7 @@ function App() {
                           </p>
                         )}
                       </Result>
-                    </main>
+                    </div>
                   }
                 />
               ))}
@@ -313,7 +339,7 @@ function App() {
                 path="*"
                 element={
                   <Empty>
-                    404 · Không tìm thấy trang. <Link to="/">Về trang chủ</Link>
+                    <h1>404 · Không tìm thấy trang.</h1> <Link to="/">Về trang chủ</Link>
                   </Empty>
                 }
               />
@@ -321,19 +347,20 @@ function App() {
           </Suspense>
         )}
       </Boundary>
-      <footer className="wrap row">
+      </Content>
+      {!watch && <footer className="wrap row">
         <span className="mr-auto">© {settings.data?.SITE_NAME ?? 'MovieX'} · Beyond the screen</span>
         {settings.data?.CONTACT_EMAIL && <a href={'mailto:' + settings.data.CONTACT_EMAIL}>Liên hệ</a>}
         <Link to="/terms">Điều khoản</Link>
         <Link to="/privacy">Quyền riêng tư</Link>
-      </footer>
+      </footer>}
       <div role="status" className={notice ? 'toast' : ''}>
         {notice}
       </div>
     </>
   )
 }
-const router = createBrowserRouter([{ path: '*', element: <App /> }])
+const router = createBrowserRouter([{ path: '*', element: <Shell /> }])
 void bootstrap()
 createRoot(document.getElementById('root')!).render(
   <MotionConfig reducedMotion="user">

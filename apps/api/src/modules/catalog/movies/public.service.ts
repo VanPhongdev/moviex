@@ -13,17 +13,17 @@ const card = {
   } } } } } },
   id: true, slug: true, title: true, originalTitle: true, kind: true, releaseYear: true, releaseDate: true,
   durationSeconds: true, language: true, ageRating: true, quality: true, releaseStatus: true,
-  featured: true, publishedAt: true, poster: artwork, backdrop: artwork,
+  featured: true, publishedAt: true, poster: artwork, backdrop: artwork, trailer: artwork,
   genres: { select: { genre: { select: label } }, orderBy: { genreId: 'asc' } },
   countries: { select: { country: { select: label } }, orderBy: { countryId: 'asc' } },
 } as const satisfies Prisma.MovieSelect
 
 function serialize(row: Prisma.MovieGetPayload<{ select: typeof card }>) {
-  const { poster, backdrop, genres, countries, releaseDate, _count, ...movie } = row
+  const { poster, backdrop, trailer, genres, countries, releaseDate, _count, ...movie } = row
   return {
     ...movie, ...availability(_count.seasons > 0), releaseDate: releaseDate?.toISOString().slice(0, 10) ?? null,
     genres: genres.map(x => x.genre), countries: countries.map(x => x.country),
-    posterId: publicId(poster, 'POSTER'), backdropId: publicId(backdrop, 'BACKDROP'),
+    trailerAvailable: !!publicId(trailer, 'TRAILER'), posterId: publicId(poster, 'POSTER'), backdropId: publicId(backdrop, 'BACKDROP'),
   }
 }
 
@@ -72,7 +72,7 @@ export class PublicMovies {
       const row = required(await tx.movie.findFirst({
         where: { ...visible, slug },
         select: {
-          ...card, synopsis: true, trailer: artwork, imdbId: true, imdbScore: true,
+          ...card, synopsis: true, imdbId: true, imdbScore: true,
           credits: {
             where: { person: { deletedAt: null } },
             orderBy: [{ position: 'asc' }, { personId: 'asc' }, { role: 'asc' }, { characterName: 'asc' }],
@@ -87,7 +87,7 @@ export class PublicMovies {
       const episodes = seasons.map(season => ({ ...season, episodes: season.episodes.map(e =>
         ({ ...episodeInfo(e), demoPlayable: demos.has(e.id) })) }))
       return {
-        ...serialize(base), demoPlayable: demos.size > 0, synopsis, trailerId: publicId(trailer, 'TRAILER'),
+        ...serialize({ ...base, trailer }), demoPlayable: demos.size > 0, synopsis, trailerId: publicId(trailer, 'TRAILER'),
         imdbId, imdbScore: imdbId && imdbScore !== null ? Number(imdbScore) : null,
         ratingCount: ratings._count, ratingAverage: ratings._avg.score,
         credits: credits.map(({ person, ...credit }) => ({

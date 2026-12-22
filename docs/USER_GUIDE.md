@@ -5,6 +5,8 @@ Mở địa chỉ WEB_ORIGIN do người thiết lập cung cấp, mặc định
 ## Khám phá
 
 - Trang chủ có phim nổi bật, thịnh hành, mới cập nhật và hàng phim theo thể loại. Khi giảm chuyển động được bật, banner không tự chạy. Dùng Tab để chọn hàng phim và phím trái, phải để cuộn.
+- Bấm ảnh poster để xem nhanh hoặc mở tên phim để xem chi tiết. Dùng Escape để đóng hộp thoại. Nút lưu cần tài khoản. Ảnh có chữ Minh họa là tài nguyên mẫu đi kèm.
+- Khi màn hình hẹp, mở Bộ lọc. Mỗi điều kiện đã áp dụng có thể bỏ riêng. Mất mạng khi đang duyệt sẽ hiện cảnh báo. Giữ nguyên trang để tải lại khi kết nối trở về.
 - Mở /search để tìm theo tên Việt, tên gốc, diễn viên hoặc đạo diễn. Chọn loại, năm, thể loại, quốc gia, trạng thái, chất lượng và cách sắp xếp trên trang duyệt. Sao chép URL để giữ bộ lọc.
 - Trang /movie/:slug hiển thị thông tin, đoàn phim, tập và phim liên quan. Khách xem được trailer đã gắn hợp lệ. Nếu chưa có nguồn phát, quản trị viên cần bổ sung và công khai tập.
 
@@ -17,6 +19,7 @@ Mở địa chỉ WEB_ORIGIN do người thiết lập cung cấp, mặc định
 
 ## Xem và tương tác
 
+- Khách chỉ phát được tập có quyền **Xem demo**. Các tập khác cần đăng nhập. Nếu có lịch sử, chọn **Tiếp tục xem** để mở lại tập còn dang dở. Trên màn hình ngang thấp, cuộn xuống dưới video để đổi nguồn hoặc quay lại chi tiết.
 - Bấm Xem ngay hoặc chọn tập. /watch/:episodeId bắt đầu bằng MP4. Chọn Auto để dùng HLS khi trình duyệt hỗ trợ, hoặc chọn một mức có thật. Bật phụ đề từ điều khiển video khi có track. PiP phụ thuộc trình duyệt.
 - Khi focus ngoài điều khiển, K hoặc dấu cách phát/dừng, ← và → tua 10 giây, M bật/tắt tiếng, F toàn màn hình, T chế độ rạp. Tự phát tập sau cần chọn bật, trình duyệt có thể yêu cầu bấm phát.
 - Tiến độ tự lưu khoảng 15 giây khi phát, lúc dừng, tua, kết thúc hoặc rời trang. Từ 90% trở lên, xem lại bắt đầu từ đầu. Nếu phiên khác vừa lưu, tải lại để lấy tiến độ mới. /history cho xóa từng tập hoặc toàn bộ, số lượt xem chung được giữ.

@@ -417,6 +417,9 @@ test('progress revision, two devices, latest playable TV episode and release del
   assert.equal(end.resumeSeconds, 0)
   assert.equal((await get(me + '/continue-watching')).body.total, 0)
   assert.equal((await get(history + '?status=completed')).body.total, 1)
+  assert.equal((await get(history + '?movieId=' + movie).expect(200)).body.total, 2)
+  assert.equal((await get(history + '?movieId=unrelated').expect(200)).body.total, 0)
+  await get(history + '?movieId=bad%2Fid').expect(400)
   await save(a, second, end.revision, 0).expect(200)
   const one = (await api.delete(history + '/' + second).set('Authorization', b).expect(200)).body
   assert.equal(one.deleted, 1)

@@ -54,7 +54,7 @@ export function MailAction({ action }: { action: Action }) {
 
   const title = reset ? 'Đặt lại mật khẩu' : 'Xác minh email'
   return (
-    <main className="scene flex min-h-dvh items-center px-[7vw] py-10">
+    <div className="scene flex min-h-dvh items-center px-[7vw] py-10">
       <section className="w-full max-w-md rounded-2xl border border-white/15 bg-zinc-950/95 p-7">
         <a href="/" className="text-2xl font-black tracking-tighter">Movie<span className="text-brand">X</span></a>
         <h1 className="mt-8 text-3xl font-bold">{title}</h1>
@@ -79,6 +79,6 @@ export function MailAction({ action }: { action: Action }) {
           </button>
         </form>}
       </section>
-    </main>
+    </div>
   )
 }
