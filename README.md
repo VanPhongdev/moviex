@@ -25,12 +25,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/moviex-home.png" alt="Trang chủ MovieX với phim Ga cuối trên mây và danh sách Top 10 thịnh hành" width="100%">
+  <img src="docs/assets/moviex-home-bunny-banner.png" alt="Trang chủ MovieX với Big Buck Bunny ở mục Phim nổi bật và các phim demo ở hàng Thịnh hành" width="100%">
 </p>
 
-**Chọn một bộ phim và nhấn Xem ngay.** MovieX lưu tiến độ theo từng tập để bạn có thể xem tiếp trên thiết bị khác khi đăng nhập cùng tài khoản.
+MovieX chạy trên máy cá nhân. Khách có thể xem bốn phim ngắn và ba tập *Caminandes* sau khi [cài bộ phim demo](#demo). Khi đăng nhập, bạn có thể lưu phim và tiếp tục từng tập trên thiết bị khác dùng cùng tài khoản.
 
-Dự án chạy trên máy cá nhân với danh mục phim hư cấu. Bạn có thể tạo clip mẫu bằng FFmpeg hoặc dùng trang quản trị để tải lên và xuất bản video mà bạn có quyền sử dụng.
+Ảnh trên chụp trang chủ với banner *Big Buck Bunny* được bật trong CMS local. Bộ cài demo tạo phim và poster. Để có banner như hình, chọn *Big Buck Bunny* trong mục quản trị banner, thêm ảnh ngang và bật hiển thị. Khung hình trong banner trích từ *Big Buck Bunny* của Blender Foundation ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). [Nguồn và ghi công các phim trong ảnh](docs/OPEN_FILMS.md)
 
 <a id="quick-start"></a>
 
@@ -163,7 +163,9 @@ npm run db:drift
 > [!IMPORTANT]
 > Không dùng tài khoản MySQL root trong ứng dụng. Giữ mật khẩu, khóa và URL kết nối trong tệp local. Không đưa chúng vào Git hoặc biến `VITE_*`. Các bài kiểm thử tích hợp chỉ được dùng `moviex_test` riêng biệt.
 
-### Seed
+### Seed tùy chọn cho quản trị và thử nghiệm
+
+Nếu chỉ muốn xem bộ phim mở, sau khi chạy migration hãy chuyển thẳng đến [Xem thử](#demo). Chạy seed bên dưới khi cần danh mục hư cấu để thử CMS hoặc cần khởi tạo tài khoản Admin.
 
 **Nếu cần đăng nhập Admin**, đặt cả `SEED_ADMIN_EMAIL` và `SEED_ADMIN_PASSWORD` trong `apps/api/.env` trước khi chạy lệnh dưới đây. Dùng mật khẩu ngẫu nhiên từ 12 ký tự đến 72 byte UTF-8. Bỏ hai biến sau khi tạo tài khoản. Để trống cả hai nếu chỉ cần danh mục.
 
