@@ -36,7 +36,9 @@ MovieX chạy trên máy cá nhân. Khách có thể xem bốn phim ngắn và b
 
 ## Chạy nhanh
 
-Nếu đây là lần đầu chạy dự án, hãy làm theo [hướng dẫn cài đặt](#setup). Nếu đã cấu hình MovieX, hãy bật MySQL Server rồi chạy một lệnh tại thư mục gốc dự án.
+**Lần đầu sau khi clone**, làm theo [hướng dẫn cài đặt](#setup) đến hết bước 3, sau đó [cài 7 video demo](#demo). Bạn có thể bỏ qua bước seed nếu chỉ muốn xem phim.
+
+**Những lần sau**, bật MySQL Server rồi chạy tại thư mục gốc:
 
 ```sh
 npm run dev
@@ -56,7 +58,7 @@ Dùng `Ctrl+C` để dừng cả hai ứng dụng. Muốn xem log riêng, chạy
 
 | Vai trò | Có thể làm gì? |
 | --- | --- |
-| **Khách** | Tìm phim theo tên, diễn viên hoặc đạo diễn. Lọc theo thể loại, quốc gia, năm phát hành và xem thông tin từng tập. |
+| **Khách** | Tìm phim, lọc danh mục, xem thông tin từng tập và phát các video có nút **Xem demo**. |
 | **Người xem** | Phát MP4 hoặc HLS với phụ đề, lưu phim, xem tiếp trên thiết bị khác, chấm điểm, bình luận và nhận thông báo. |
 | **Quản trị viên** | Biên tập phim và tập, chuyển mã video, lên lịch banner, kiểm duyệt nội dung, quản lý tài khoản và xem thống kê. |
 
@@ -163,6 +165,8 @@ npm run db:drift
 > [!IMPORTANT]
 > Không dùng tài khoản MySQL root trong ứng dụng. Giữ mật khẩu, khóa và URL kết nối trong tệp local. Không đưa chúng vào Git hoặc biến `VITE_*`. Các bài kiểm thử tích hợp chỉ được dùng `moviex_test` riêng biệt.
 
+<a id="seed"></a>
+
 ### Seed tùy chọn cho quản trị và thử nghiệm
 
 Nếu chỉ muốn xem bộ phim mở, sau khi chạy migration hãy chuyển thẳng đến [Xem thử](#demo). Chạy seed bên dưới khi cần danh mục hư cấu để thử CMS hoặc cần khởi tạo tài khoản Admin.
@@ -173,7 +177,7 @@ Nếu chỉ muốn xem bộ phim mở, sau khi chạy migration hãy chuyển th
 npm run db:seed
 ```
 
-Seed tạo 12 phim hư cấu, 9 thể loại, 3 quốc gia, 6 nghệ sĩ và 3 banner. Chạy lại giữ nguyên mật khẩu Admin hiện có và không nâng quyền tài khoản User trùng email. Phim mẫu có ảnh minh họa. Video được tạo riêng ở bước tiếp theo.
+Trên database trống, seed tạo 12 phim hư cấu, 9 thể loại, 3 quốc gia, 6 nghệ sĩ và 3 banner. Chạy lại giữ nguyên mật khẩu Admin hiện có và trạng thái xóa mềm của phim. Nếu cần dùng lại phim mẫu đã gỡ, hãy khôi phục và công khai phim trong CMS.
 
 <a id="demo"></a>
 
@@ -183,22 +187,27 @@ Seed tạo 12 phim hư cấu, 9 thể loại, 3 quốc gia, 6 nghệ sĩ và 3 b
 
 [Nguồn phim, tác giả và giấy phép phân phối của từng bản](docs/OPEN_FILMS.md)
 
-Hoàn tất [cài đặt lần đầu](#cài-đặt-lần-đầu), gồm `npm ci`, cấu hình `apps/api/.env`, tạo khóa và chạy migration trên `moviex_dev`. Chuẩn bị [FFmpeg và FFprobe](docs/MEDIA_LOCAL.md). Dừng API local trong lúc cài, dành khoảng 1,1 GB lưu lượng tải và vài GB đĩa trống. Từ thư mục gốc chạy:
+Sau [bước kết nối ứng dụng](#setup), chuẩn bị [FFmpeg và FFprobe](docs/MEDIA_LOCAL.md), khoảng 1,1 GB lưu lượng tải và vài GB đĩa trống. Dừng API local trước khi cài. Chạy lần lượt hai lệnh dưới đây từ thư mục gốc, đợi bộ cài báo đủ bảy video trước khi khởi động ứng dụng.
 
 ```sh
 npm run demo:setup
 npm run dev
 ```
 
-Mở [Big Buck Bunny](http://localhost:5173/movie/big-buck-bunny), [Sintel](http://localhost:5173/movie/sintel), [Tears of Steel](http://localhost:5173/movie/tears-of-steel), [Coffee Run](http://localhost:5173/movie/coffee-run) hoặc [Caminandes](http://localhost:5173/movie/caminandes) và chọn **Xem ngay**. Caminandes có một mùa gồm **Llama Drama**, **Gran Dillama** và **Llamigos**. Khách không cần tài khoản.
+Mở một trong năm trang phim dưới đây. Khách chọn **Xem demo**. Sau khi đăng nhập, nút phát hiển thị **Xem ngay** hoặc **Tiếp tục xem**.
+
+| Danh mục | Phim |
+| --- | --- |
+| Phim lẻ | [Big Buck Bunny](http://localhost:5173/movie/big-buck-bunny) · [Sintel](http://localhost:5173/movie/sintel) · [Tears of Steel](http://localhost:5173/movie/tears-of-steel) · [Coffee Run](http://localhost:5173/movie/coffee-run) |
+| Phim bộ | [Caminandes](http://localhost:5173/movie/caminandes) gồm một mùa với ba tập *Llama Drama*, *Gran Dillama* và *Llamigos*. |
 
 Bộ cài tải từng bản phim từ Wikimedia Commons, kiểm tra kích thước và checksum, rồi tạo MP4 và HLS local. Thời gian cài phụ thuộc mạng và CPU. Git chứa danh sách nguồn, tác giả và giấy phép từng bản trong [bản kê phim](apps/api/scripts/open-films.ts). Trang chi tiết phim ghi công và nêu việc chuyển mã. Người clone chạy bộ cài trên máy mình. Sau khi cài, phát phim từ MovieX local không cần kết nối Wikimedia.
 
 Quyền xem khách cho các bản đã cài nằm trong `storage/open-films/grants.json`, gắn với từng tập, asset và checksum. Giữ thư mục `storage` cùng database khi sao lưu. Nếu mất mạng, chạy lại cùng lệnh để tiếp tục từ phim chưa hoàn tất. Nếu máy tắt đột ngột và báo `EEXIST` ở `setup.lock`, kiểm tra bộ cài đã dừng rồi xóa riêng `storage/open-films/setup.lock`.
 
-### Danh mục seed và clip thử nghiệm
+### Quyền xem và trình phát
 
-**Khách** có thể xem các tập được chủ nội dung cấp quyền demo. Mặc định `DEMO_RIGHTS_JSON=[]` trong `apps/api/.env` nên không phim nào tự mở cho khách, kể cả sau seed hoặc tạo mẫu. Xem [cách kiểm tra và cấp quyền](docs/MEDIA_LOCAL.md#guest-demo). Tài khoản đã xác minh tiếp tục dùng nguồn giới hạn, lịch sử và xem tiếp. Metadata và video vẫn do CMS local quản lý, chưa kết nối TMDB.
+`demo:setup` tự cấp quyền xem khách cho bảy video đã cài. Bạn có thể giữ `DEMO_RIGHTS_JSON=[]` trong `apps/api/.env`. Biến này dùng để [cấp quyền thủ công cho từng tập](docs/MEDIA_LOCAL.md#guest-demo). MovieX lưu lịch sử và tiến độ cho người đã đăng nhập.
 
 Giao diện tối dùng Be Vietnam Pro tự lưu trong bản build, có [giấy phép OFL](apps/web/public/Be-Vietnam-Pro-LICENSE.txt). Chọn poster để xem nhanh, chọn tên phim để mở trang chi tiết. Người đã đăng nhập có thể tiếp tục tập đang xem ngay trên trang chủ. Trên điện thoại, mở **Bộ lọc** để chỉnh điều kiện tìm, nhấn từng điều kiện để bỏ. Trên máy tính, dừng chuột trên thẻ phim hoặc dùng Enter để mở bản xem trước. Trên màn hình cảm ứng, chạm vào ảnh để xem nhanh. Chọn **Áp dụng** sau khi chỉnh bộ lọc trên điện thoại.
 
@@ -207,7 +216,9 @@ Trình phát MovieX dùng video HTML, bắt đầu bằng MP4 và cho phép ch�
 Top 10 và [Xem tất cả](http://localhost:5173/browse?feed=trending) cùng dùng cửa sổ 7 ngày. Mục Phổ biến tính toàn thời gian. Các bộ chọn quản trị lớn hỗ trợ tìm kiếm và phân trang. Khi có thay đổi chưa lưu, chọn ở lại để tiếp tục chỉnh sửa. Trình duyệt có thể hạn chế cảnh báo khi đóng tab.
 
 
-Để thử cả phim lẻ và phim bộ, chuẩn bị [FFmpeg](docs/MEDIA_LOCAL.md) trong `storage/tools`, trong `PATH` hoặc qua `FFMPEG_PATH` và `FFPROBE_PATH`. Chỉ chạy dòng đầu nếu cần tạo clip mẫu.
+### Clip thử nghiệm cho danh mục seed
+
+Để thử phụ đề tiếng Việt với clip tổng hợp, chạy [seed](#seed) và kiểm tra hai phim *Ga cuối trên mây* và *Mùa gió ngược* đang công khai. Chuẩn bị [FFmpeg](docs/MEDIA_LOCAL.md) rồi chạy các lệnh sau.
 
 ```sh
 npm run media:sample
@@ -282,8 +293,10 @@ Kết quả mong đợi là `status = ok`. Nếu PowerShell báo `Unable to conn
 
 Mở [Swagger qua Vite](http://localhost:5173/api/docs) để giữ đúng Origin. Sau khi gọi `POST /api/v1/auth/login`, dùng access token trong **Authorize**. Trình duyệt quản lý cookie refresh. Không lưu token trong URL hoặc localStorage.
 
-1. PUT /api/v1/users/me/bookmarks/demo-movie-1 rồi GET /api/v1/users/me/bookmarks để kiểm tra danh sách yêu thích. PUT lặp lại vẫn chỉ có một phim.
-2. GET /api/v1/users/me/history/demo-movie-1-episode-1 và lấy revision. PUT cùng đường dẫn với seconds và revision vừa đọc. Kiểm tra GET /api/v1/users/me/continue-watching từ phiên khác của cùng tài khoản.
+Sau khi chạy `npm run demo:setup`, có thể thử với *Caminandes* và tập *Llama Drama*.
+
+1. Gọi `PUT /api/v1/users/me/bookmarks/open-caminandes` hai lần. Kiểm tra `GET /api/v1/users/me/bookmarks` chỉ có một mục cho phim này.
+2. Gọi `GET /api/v1/users/me/history/open-ep-llama-drama` để lấy `revision`. Gửi `PUT` đến cùng đường dẫn với `seconds` và `revision` vừa đọc. Kiểm tra `GET /api/v1/users/me/continue-watching` từ phiên khác của cùng tài khoản.
 3. GET /api/v1/users/me/recommendations, /api/v1/users/me/stats và /api/v1/users/me/notifications. Kiểm tra tùy chọn nhận thông báo trong GET /api/v1/users/me.
 
 Khi bảo trì, đăng nhập Admin và PATCH /api/v1/admin/settings với `{"MAINTENANCE":false}`. Nếu không thể vào API, mở Workbench trên MySQL local, kiểm tra đúng moviex_dev rồi chỉ tắt cờ này. Sửa trực tiếp trong Workbench sẽ không sinh audit API.
@@ -306,13 +319,13 @@ WHERE `key` = 'MAINTENANCE' AND JSON_TYPE(`value`) = 'BOOLEAN';
 
 </details>
 
-<a id="docs"></a>
-
 ## Phạm vi bàn giao
 
-MovieX là dự án cá nhân chạy local. [Kịch bản demo và phục hồi](docs/HANDOVER.md) mô tả cách kiểm tra quyền, khởi động lại API và sao lưu kèm media. Clip mẫu dùng hình và tiếng tổng hợp. Mặc định Guest không có quyền phát. Việc tạo clip không tự cấp quyền demo. Xem [chính sách media](docs/MEDIA_LOCAL.md) trước khi cấu hình.
+MovieX chạy local với MySQL và kho media trên máy. Khi chuyển máy, sao lưu đồng bộ database, video, poster và tệp quyền xem khách. Xem [kịch bản demo và phục hồi](docs/HANDOVER.md) và [chính sách media](docs/MEDIA_LOCAL.md).
 
 Chưa tích hợp TMDB. Cần xác minh riêng quyền phân phối hình ảnh, video, phụ đề và tài nguyên nhận diện trước khi chia sẻ. Giữ thông báo bản quyền OFL của Be Vietnam Pro. Chưa xác nhận vận hành công khai hoặc khả năng tương thích mọi thiết bị.
+
+<a id="docs"></a>
 
 ## Tài liệu
 
